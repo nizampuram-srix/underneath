@@ -12,11 +12,15 @@ import './styles/polish.css';
 
 import { content } from './content.js';
 import { renderSurface } from './surface.js';
+import { startCinematic } from './cinematic.js';
 
 // Title and description now live in index.html (the single source of truth for SEO).
 document.documentElement.lang = content.site.lang;
 
 renderSurface(document.getElementById('app'), content);
+
+// The hero scroll move (Blender-style camera). Needs the Surface to exist.
+startCinematic();
 
 // The deep overlay is decoration only: hidden from screen readers AND not focusable.
 const deepEl = document.getElementById('deep');

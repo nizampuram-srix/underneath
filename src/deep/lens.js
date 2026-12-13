@@ -1,12 +1,14 @@
 // The lens. Follows the pointer, drills down on hold, writes CSS variables on #deep.
-// Step 7: touch long-press 250ms with the lens 72px above the finger, "peel" (one layer on the
-// whole screen), instant moves with reduced motion, pause when the tab is hidden.
+// Mouse: ONLY Shift + left button hold opens it. A plain press is a normal click or text selection.
+// Touch: long-press 250ms with the lens 72px above the finger. Keyboard: the D key.
+// "Peel" (one layer on the whole screen), instant moves with reduced motion,
+// pause when the tab is hidden.
 // Exports: startLens, stopLens, moveTo, setDepthTarget, setAuto, getDepth, isHolding, onDepth,
 //          setPeel, getPeel
 
 const MAX_RADII = [170, 125, 85, 50]; // layer 1 to 4, in px
 const MAX_DEPTH = 4;
-const HOLD_MS = 200; // mouse: press this long to start drilling
+const HOLD_MS = 200; // mouse: Shift + press this long to start drilling
 const HOLD_MS_TOUCH = 250; // finger: long-press
 const TOUCH_OFFSET_Y = 72; // the lens sits this many px above the finger
 const RISE_PER_SEC = 1.1; // layers per second while held
@@ -52,6 +54,7 @@ let pointerDrill = false;
 let keyDrill = false;
 let holding = false;
 let touchPress = false; // the current press is a finger
+let shiftPress = false; // the current press is a mouse press that started with Shift
 let touchBlocker = null;
 let holdTimer = 0;
 let downX = 0;
@@ -115,6 +118,7 @@ function releaseAll() {
   pointerDown = false;
   pointerDrill = false;
   keyDrill = false;
+  shiftPress = false;
   refreshHolding();
 }
 
@@ -255,7 +259,14 @@ function onPointerDown(e) {
   if (isNoLens(e.target)) return;
 
   const touch = e.pointerType === 'touch';
+  const mouse = e.pointerType === 'mouse';
+
+  // Mouse: only Shift + left button opens the lens.
+  // A plain press does nothing here, so clicks and text selection work as usual.
+  if (mouse && !e.shiftKey) return;
+
   touchPress = touch;
+  shiftPress = mouse;
   pointerDown = true;
   pointerDrill = false;
   downX = e.clientX;
@@ -286,17 +297,26 @@ function onPointerDown(e) {
   kick();
 }
 
+// Shift + left press: stop the browser from starting or extending a text selection.
+// (A non-passive listener is needed for this, pointerdown is passive.)
+function onMouseDown(e) {
+  if (auto || e.button !== 0 || !e.shiftKey || isNoLens(e.target)) return;
+  e.preventDefault();
+}
+
 function onPointerUp(e) {
   if (!e.isPrimary || !pointerDown) return;
   clearTimeout(holdTimer);
   holdTimer = 0;
-  // If we drilled, cancel the click that comes right after.
-  if (pointerDrill && e.type === 'pointerup') {
+  // After a drill, or any Shift press, cancel the click that comes right after.
+  // This stops Shift + click on a link from opening a new window.
+  if ((pointerDrill || shiftPress) && e.type === 'pointerup') {
     suppressUntil = performance.now() + CLICK_BLOCK_MS;
   }
   pointerDown = false;
   pointerDrill = false;
-  refreshHolding();
+  shiftPress = false;
+  refreshHolding(); // releasing the button closes the lens
 }
 
 function onClickCapture(e) {
@@ -357,6 +377,7 @@ export function startLens() {
 
   window.addEventListener('pointermove', onPointerMove, { ...o, passive: true });
   window.addEventListener('pointerdown', onPointerDown, { ...o, passive: true });
+  window.addEventListener('mousedown', onMouseDown, { ...o, capture: true });
   window.addEventListener('pointerup', onPointerUp, o);
   window.addEventListener('pointercancel', onPointerUp, o);
   window.addEventListener('click', onClickCapture, { ...o, capture: true });
@@ -374,9 +395,10 @@ export function startLens() {
     o
   );
 
-  // While drilling: no text selection, no dragging, no long-press menu.
-  document.addEventListener('selectstart', (e) => holding && e.preventDefault(), o);
-  document.addEventListener('dragstart', (e) => holding && e.preventDefault(), o);
+  // While drilling (or while a Shift press is down): no text selection, no dragging,
+  // no long-press menu.
+  document.addEventListener('selectstart', (e) => (holding || shiftPress) && e.preventDefault(), o);
+  document.addEventListener('dragstart', (e) => (holding || shiftPress) && e.preventDefault(), o);
   document.addEventListener(
     'contextmenu',
     (e) => (holding || pointerDown) && e.pointerType !== 'mouse' && e.preventDefault(),
@@ -443,7 +465,8 @@ export function getDepth() {
   return effectiveDepth();
 }
 
-// true while the user is drilling (hold passed 200ms mouse / 250ms touch, or D key down).
+// true while the user is drilling (Shift + mouse hold passed 200ms, touch hold passed 250ms,
+// or D key down).
 export function isHolding() {
   return holding;
 }
@@ -455,7 +478,7 @@ export function onDepth(fn) {
   return () => listeners.delete(fn);
 }
 
-// Step 7. Show ONE layer (1 to 4) on the whole screen. 0 = back to normal.
+// Show ONE layer (1 to 4) on the whole screen. 0 = back to normal.
 export function setPeel(n) {
   const v = clamp(Math.round(Number(n) || 0), 0, 4);
   if (v) {

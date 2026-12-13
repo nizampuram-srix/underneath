@@ -45,20 +45,50 @@ function renderHeader(c) {
     </header>`;
 }
 
+// Right of the name: round photo and three short lines. Nothing else.
+function renderHeroSide(c) {
+  const photo = c.hero.photo;
+  const facts = c.hero.facts || [];
+  const figure =
+    photo && photo.src
+      ? `
+          <figure class="hero__photo">
+            <img src="${esc(photo.src)}" alt="${esc(photo.alt || '')}" width="400" height="400" decoding="async" fetchpriority="high" />
+          </figure>`
+      : '';
+  const list = facts.length
+    ? `<ul class="hero__facts" aria-label="A few things about me">${facts
+        .map((f) => `<li>${esc(f)}</li>`)
+        .join('')}</ul>`
+    : '';
+  if (!figure && !list) return '';
+  return `
+          <div class="hero__side">${figure}${list}
+          </div>`;
+}
+
+// Screen 1 = #hero-scroll (name, photo, three lines). The scroll effect plays inside it.
+// Then #intro (intro text, buttons, hint) slides up.
 function renderHero(c) {
   const actions = c.hero.actions
     .map((a) => `<li>${renderLink(a, 'button')}</li>`)
     .join('');
-  // Keep the last word and the dot together so the dot never drops to its own line.
+  // Two lines: first name, then last name with the dot (the dot never drops to its own line).
   const words = c.person.name.split(' ');
   const last = words.pop();
   const first = words.join(' ');
   return `
-    <section id="hero" class="block hero" data-block="hero" aria-labelledby="hero-title">
-      <p class="eyebrow">${esc(c.hero.eyebrow)}</p>
-      <h1 id="hero-title">${esc(first)} <span class="nobreak">${esc(last)}<span class="dot" aria-hidden="true"></span></span></h1>
+    <div class="hero-scroll" id="hero-scroll">
+      <section id="hero" class="block hero" data-block="hero" aria-labelledby="hero-title">
+        <div class="hero__top">
+          <h1 id="hero-title"><span class="hero__w1">${esc(first)}</span> <span class="hero__w2 nobreak">${esc(last)}<span class="dot" aria-hidden="true"></span></span></h1>${renderHeroSide(c)}
+        </div>
+      </section>
+    </div>
+    <section id="intro" class="block intro" data-block="intro" aria-label="Introduction">
       <div class="hero__bottom">
         <div class="hero__body">
+          <p class="eyebrow">${esc(c.hero.eyebrow)}</p>
           <p class="hero__headline">${esc(c.hero.headline)}</p>
           <p class="lead">${esc(c.hero.lead)}</p>
           <ul class="actions">${actions}</ul>
@@ -81,8 +111,8 @@ function renderAbout(c) {
 }
 
 function renderProject(p, i) {
-  const noYear = isPlaceholder(p.year);
-  const year = noYear ? '—' : p.year;
+  // No year given: show nothing (no dash).
+  const year = !p.year || isPlaceholder(p.year) ? '' : p.year;
   const empty = p.placeholder ? ' project--empty' : '';
   const stack = p.tags.length
     ? `<p class="project__stack">${esc(p.tags.join(' · '))}</p>`
@@ -113,7 +143,7 @@ function renderProject(p, i) {
             <p class="project__tagline">${esc(p.tagline)}</p>
           </div>
           <div class="project__meta">
-            <p class="project__year"${noYear ? ' aria-hidden="true"' : ''}>${esc(year)}</p>
+            ${year ? `<p class="project__year">${esc(year)}</p>` : ''}
             ${stack}
           </div>${study}
         </div>

@@ -1,6 +1,25 @@
 // All the words on the site live here. Edit this file, not surface.js.
-// Any value that starts with YOUR_ is a placeholder (see TODO in PROJECT_STATE.md).
+// Fill your details in the "me" object below. An empty '' means "hide it". Nothing is invented.
 // Special characters are written as \u escapes on purpose (\u00b7 is the middle dot).
+
+const me = {
+  email: '',
+  linkedin: '',
+  github: 'https://github.com/nizampuram-srix',
+  city: '',
+  anchor: { repo: '', year: '' },
+  usbcam: { repo: '', year: '' },
+  underneath: { repo: '' },
+};
+
+const has = (v) => typeof v === 'string' && v.trim() !== '';
+const codeLinks = (repo) => (has(repo) ? [{ label: 'Code', href: repo }] : []);
+
+// True when the main input is a finger (phones, tablets). Then the hint says "Long-press".
+// On computers (mouse) the hint says "Shift + hold click".
+const touchFirst =
+  typeof window !== 'undefined' &&
+  (window.matchMedia?.('(hover: none) and (pointer: coarse)').matches ?? false);
 
 export const content = {
   site: {
@@ -15,7 +34,7 @@ export const content = {
     handle: 'srix',
     school: 'Anurag University',
     classOf: 2030,
-    location: 'YOUR_CITY_HERE',
+    location: me.city,
   },
 
   // Header shows these 3 links.
@@ -32,10 +51,23 @@ export const content = {
       "I'm Srivardhan (srix), a first-year B.Tech CSE student at Anurag University. I am learning C and cybersecurity, and I like to see how things work underneath.",
     actions: [
       { label: 'See my work', href: '#work' },
-      { label: 'GitHub', href: 'https://github.com/nizampuram-srix' },
+      { label: 'GitHub', href: me.github },
     ],
     // Shown by src/deep/intro.js after the opening move (or at once if motion is reduced).
-    hint: 'Hold anywhere to look deeper',
+    hint: touchFirst ? 'Long-press to look deeper' : 'Shift + hold click to look deeper',
+    // The photo file is public/me.jpg. The path is relative so it works on GitHub Pages.
+    photo: {
+      src: './me.jpg',
+      alt: 'Portrait of Srivardhan: a young man with short dark hair and a dark shirt, in front of a light background.',
+      caption: 'srix \u00b7 Class of 2030',
+    },
+    // Three short lines, made only from my own facts:
+    // analytical skills / can work for hours without breaks / consistent.
+    facts: [
+      'I think problems through.',
+      'Hours of focus, no breaks.',
+      'Consistent, day after day.',
+    ],
   },
 
   about: {
@@ -49,25 +81,25 @@ export const content = {
 
   work: {
     heading: 'Work',
-    intro: 'Things I have built, and one space for the next one.',
+    intro: 'Things I have built.',
     projects: [
       {
         id: 'work-anchor',
         title: 'Anchor',
         kind: 'Mobile app',
-        year: 'YOUR_YEAR_HERE',
+        year: me.anchor.year,
         tagline: 'An app with two roles: Circle and Patient.',
         description: 'Anchor has games, a Today timeline and a Family tab.',
         study: ['The app is built with Flutter, and Firebase is the backend.'],
         tags: ['Flutter', 'Firebase'],
-        links: [{ label: 'Code', href: 'YOUR_ANCHOR_REPO_URL_HERE' }],
+        links: codeLinks(me.anchor.repo),
         placeholder: false,
       },
       {
         id: 'work-usbcam',
         title: 'USBCam Clone',
         kind: 'Android app + Windows client',
-        year: 'YOUR_YEAR_HERE',
+        year: me.usbcam.year,
         tagline: 'Turns an Android phone into a USB webcam for Windows.',
         description:
           'A Kotlin app runs on the phone. A Python client runs on the Windows PC.',
@@ -75,7 +107,7 @@ export const content = {
           'The phone and the PC each run their own piece. Together they let Windows use the phone as a USB webcam.',
         ],
         tags: ['Kotlin', 'Python', 'Android', 'Windows'],
-        links: [{ label: 'Code', href: 'YOUR_USBCAM_REPO_URL_HERE' }],
+        links: codeLinks(me.usbcam.repo),
         placeholder: false,
       },
       {
@@ -91,20 +123,8 @@ export const content = {
           'The Surface comes first. The glass lens and the deeper layers are added step by step.',
         ],
         tags: ['JavaScript', 'Vite', 'CSS'],
-        links: [{ label: 'Code', href: 'YOUR_UNDERNEATH_REPO_URL_HERE' }],
+        links: codeLinks(me.underneath.repo),
         placeholder: false,
-      },
-      {
-        id: 'work-placeholder',
-        title: 'PROJECT_NAME_HERE',
-        kind: 'Coming soon',
-        year: 'YOUR_YEAR_HERE',
-        tagline: 'YOUR_ONE_LINE_HERE',
-        description: 'A new project will go here.',
-        study: [],
-        tags: [],
-        links: [],
-        placeholder: true,
       },
     ],
   },
@@ -133,17 +153,26 @@ export const content = {
 
   contact: {
     heading: 'Contact',
-    text: 'Email is the best place to start. I am based in YOUR_CITY_HERE.',
+    text:
+      (has(me.email)
+        ? 'Email is the best place to start.'
+        : 'GitHub is the best place to find me.') +
+      (has(me.city) ? ` I am based in ${me.city}.` : ''),
     // "text" is the plain text shown on the Surface (main.js) so nobody needs the secret layer.
+    // Items with no value are left out.
     links: [
-      { label: 'Email', href: 'mailto:YOUR_EMAIL_HERE', text: 'YOUR_EMAIL_HERE' },
+      has(me.email) && { label: 'Email', href: `mailto:${me.email}`, text: me.email },
       {
         label: 'GitHub',
-        href: 'https://github.com/nizampuram-srix',
-        text: 'github.com/nizampuram-srix',
+        href: me.github,
+        text: me.github.replace(/^https?:\/\//, ''),
       },
-      { label: 'LinkedIn', href: 'YOUR_LINKEDIN_URL_HERE', text: 'YOUR_LINKEDIN_URL_HERE' },
-    ],
+      has(me.linkedin) && {
+        label: 'LinkedIn',
+        href: me.linkedin,
+        text: me.linkedin.replace(/^https?:\/\//, ''),
+      },
+    ].filter(Boolean),
   },
 
   // Step 6: the secret 5th layer (src/deep/human.js).

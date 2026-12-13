@@ -11,10 +11,42 @@ img {
   height: auto;
 }
 
-/* Contrast: about 6.3:1 on the paper color. */
+/* =====================================================================
+   BACKGROUND CHANGE while scrolling.
+   --dark goes 0 (cream) to 1 (dark) with a smooth fade. cinematic.js adds html.tone-dark
+   while a dark section (intro, about, stack, now) is on screen.
+   All Surface colors come from these variables, so text, lines and buttons flip too.
+   ===================================================================== */
+@property --dark {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+:root {
+  --dark: 0;
+  --paper: color-mix(in srgb, #141414 calc(var(--dark) * 100%), #f3efe6);
+  --ink: color-mix(in srgb, #f3efe6 calc(var(--dark) * 100%), #121212);
+  --ink-2: color-mix(in srgb, #b4aea0 calc(var(--dark) * 100%), #5c584f);
+  --line: color-mix(in srgb, rgba(243, 239, 230, 0.2) calc(var(--dark) * 100%), rgba(18, 18, 18, 0.2));
+  --grid-line: color-mix(in srgb, rgba(243, 239, 230, 0.05) calc(var(--dark) * 100%), rgba(18, 18, 18, 0.04));
+  transition: --dark 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+:root.tone-dark {
+  --dark: 1;
+  color-scheme: dark;
+}
+
+/* Contrast: quiet small text uses the same helper color (about 6:1 on both backgrounds). */
 #surface .hero__hint,
 #surface .contact__plain-label {
-  color: #5a564d;
+  color: var(--ink-2);
+}
+
+/* Hint showed twice: intro.js writes the text, and CSS also wrote it. Keep only the text. */
+.hero__hint.is-visible::before {
+  content: none;
 }
 
 /* Screenshot mode (?og): hide the buttons so the picture is clean. */
@@ -23,9 +55,323 @@ html.og-shot .sound-toggle {
   display: none;
 }
 
+/* =====================================================================
+   FIRST SCREEN: only the name, the round photo and three lines.
+   While you are at the very top (html.hero-clean, set by cinematic.js) the header,
+   the Layers button, the sound button and the side meter fade out.
+   They stay reachable with the keyboard (Tab brings them back).
+   ===================================================================== */
+.site-header {
+  transition: opacity 400ms var(--ease);
+}
+
+.layers {
+  transition: opacity 400ms var(--ease);
+}
+
+.sound-toggle {
+  transition: opacity 400ms var(--ease), background-color 160ms ease, color 160ms ease;
+}
+
+.deep-meter {
+  transition: opacity 400ms var(--ease);
+}
+
+html.hero-clean .site-header:not(:focus-within),
+html.hero-clean .layers:not(:focus-within),
+html.hero-clean .sound-toggle:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+html.hero-clean #deep:not(.is-open) .deep-meter {
+  opacity: 0;
+}
+
+/* =====================================================================
+   HERO layout (phone first)
+   ===================================================================== */
+.hero {
+  min-height: calc(100vh - 3.5rem);
+  min-height: calc(100svh - 3.5rem);
+  justify-content: center;
+  gap: 0;
+  padding-block: var(--space-l);
+}
+
+.hero__top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-l);
+}
+
+/* The name: two lines, big. */
+.hero h1 {
+  font-size: clamp(3.25rem, 17vw, 7rem);
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+}
+
+.hero h1 .hero__w1,
+.hero h1 .hero__w2 {
+  display: block;
+}
+
+.hero__side {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  column-gap: var(--space-m);
+  align-items: center;
+}
+
+/* The round photo with a thin ring and one orange dot on the ring. */
+.hero__photo {
+  --ring: 10px;
+  position: relative;
+  margin: var(--ring);
+}
+
+.hero__photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  object-position: 50% 30%;
+  /* cuts the tilted dark edge of the original photo (browsers that do not know it just skip it) */
+  object-view-box: inset(7%);
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.hero__photo::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--ring) * -1);
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.hero__photo::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  /* a point on the ring, at the top right (45 degrees) */
+  left: calc(50% + (50% + var(--ring)) * 0.7071 - 6px);
+  top: calc(50% - (50% + var(--ring)) * 0.7071 - 6px);
+  pointer-events: none;
+}
+
+/* The three lines: clean body font, numbered. A thin orange line draws under a line on hover. */
+.hero__facts {
+  counter-reset: fact;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: clamp(1.05rem, 0.98rem + 0.4vw, 1.3rem);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.hero__facts li {
+  counter-increment: fact;
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  align-items: baseline;
+  padding-block: 0.9rem;
+  border-top: 1px solid var(--line);
+  text-wrap: balance;
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.hero__facts li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.hero__facts li::before {
+  content: counter(fact, decimal-leading-zero);
+  content: counter(fact, decimal-leading-zero) / '';
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: var(--step--1);
+  letter-spacing: 0.08em;
+  color: var(--ink-2);
+}
+
+.hero__facts li::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 0;
+  height: 2px;
+  background: var(--accent);
+  transition: width 400ms var(--ease);
+}
+
+.hero__facts li:hover {
+  transform: translateX(6px);
+}
+
+.hero__facts li:hover::after {
+  width: 100%;
+}
+
+/* Desktop: big name on the left, photo + numbered lines on the right. */
+@media (min-width: 56rem) {
+  .hero__top {
+    grid-template-columns: minmax(0, 1fr) clamp(12.5rem, 26vw, 22rem);
+    column-gap: var(--space-l);
+  }
+
+  .hero h1 {
+    font-size: clamp(3.5rem, 1.2rem + 11.5vw, 11.5rem);
+  }
+
+  .hero__side {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-m);
+    align-items: start;
+  }
+
+  .hero__photo {
+    --ring: 14px;
+    max-width: 16rem; /* keeps the whole first screen inside small laptop screens */
+  }
+}
+
+/* Opening animation: the name, photo and lines fade up one after another. */
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+.hero__w1,
+.hero__w2,
+.hero__photo,
+.hero__facts li {
+  animation: hero-in 900ms var(--ease) backwards;
+}
+
+.hero__w1 {
+  animation-delay: 100ms;
+}
+
+.hero__w2 {
+  animation-delay: 220ms;
+}
+
+.hero__photo {
+  animation-delay: 380ms;
+}
+
+.hero__facts li:nth-child(1) {
+  animation-delay: 520ms;
+}
+
+.hero__facts li:nth-child(2) {
+  animation-delay: 620ms;
+}
+
+.hero__facts li:nth-child(3) {
+  animation-delay: 720ms;
+}
+
+/* Intro text block (comes after the first screen) */
+.intro {
+  padding-block: var(--space-xl) var(--space-2xl);
+}
+
+.hero__body .eyebrow {
+  margin-bottom: var(--space-s);
+}
+
+/* =====================================================================
+   SCROLL EFFECT (only when html.cine-on is set by cinematic.js).
+   --p = scroll progress 0 to 1, --e = the same, eased. Set on #hero-scroll.
+   The first screen stays pinned. The two name lines slide apart and up, the photo and
+   the lines float up at a different speed, and everything fades. Then the next section
+   slides up. Nothing moves in the first 20% of the scroll.
+   ===================================================================== */
+html.cine-on .hero-scroll {
+  --p: 0;
+  --e: 0;
+  position: relative;
+  height: 210vh;
+  height: 210svh; /* how long the first screen stays pinned */
+  overflow-x: clip; /* moving text never makes a sideways scrollbar */
+}
+
+html.cine-on .hero {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 100vh;
+  height: 100svh;
+  min-height: 0;
+  padding-top: 3.5rem; /* the header is hidden here, this keeps the content centered */
+  padding-bottom: var(--space-m);
+}
+
+html.cine-on .hero__w1 {
+  transform: translate3d(calc(var(--e) * -9%), calc(var(--e) * -70px), 0);
+  opacity: clamp(0, calc(1.4 - var(--e) * 2), 1);
+  will-change: transform, opacity;
+}
+
+html.cine-on .hero__w2 {
+  transform: translate3d(calc(var(--e) * 9%), calc(var(--e) * -30px), 0);
+  opacity: clamp(0, calc(1.4 - var(--e) * 2), 1);
+  will-change: transform, opacity;
+}
+
+html.cine-on .hero__photo {
+  transform: translate3d(0, calc(var(--e) * -130px), 0) scale(calc(1 - var(--e) * 0.25));
+  opacity: clamp(0, calc(1.4 - var(--e) * 2), 1);
+  will-change: transform, opacity;
+}
+
+html.cine-on .hero__facts {
+  transform: translate3d(0, calc(var(--e) * -60px), 0);
+  opacity: clamp(0, calc(1.4 - var(--e) * 2), 1);
+  will-change: transform, opacity;
+}
+
+/* The intro slides up into the last part of the effect, so the screen is never empty. */
+html.cine-on .intro {
+  z-index: 2;
+  margin-top: -60vh;
+  margin-top: -60svh;
+}
+
+/* Reduced motion: the background still changes, but at once (no fade). */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
+}
+
 @media (prefers-contrast: more) {
+  .hero__photo::before {
+    border-width: 2px;
+  }
+
+  .hero__facts li {
+    border-color: var(--ink);
+  }
+
   #surface .hero__hint,
   #surface .contact__plain-label {
-    color: #121212;
+    color: var(--ink);
   }
 }

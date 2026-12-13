@@ -1,509 +1,106 @@
 ﻿
-===== .gitignore =====
-node_modules
-dist
-*.log
-.DS_Store
-*.local
-.vscode/*
-!.vscode/extensions.json
+===== FILE: .\src\cinematic.js =====
 
-===== index.html =====
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Nizampuram Srivardhan (srix) &middot; UNDERNEATH</title>
-    <meta
-      name="description"
-      content="Portfolio of Nizampuram Srivardhan (srix), a first-year B.Tech CSE student who builds apps and tools. Hold anywhere to look under the page."
-    />
-    <meta name="author" content="Nizampuram Srivardhan" />
-    <meta name="robots" content="index, follow" />
-    <meta name="theme-color" content="#F3EFE6" />
-    <link rel="canonical" href="https://nizampuram-srix.github.io/underneath/" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+// Scroll effects for the first screen (hero) and the background change.
+// - Sets --p and --e (0 to 1) on #hero-scroll for the hero move (looks are in polish.css).
+// - Adds html.hero-clean while you are at the very top (header and buttons hide).
+// - Adds html.tone-dark while a dark section is on screen (the background fades to dark).
+// The hero move is off with prefers-reduced-motion. The background change still works.
+// Exports: startCinematic, stopCinematic
 
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="UNDERNEATH" />
-    <meta property="og:title" content="Nizampuram Srivardhan (srix) &middot; UNDERNEATH" />
-    <meta
-      property="og:description"
-      content="A portfolio with a lens. Hold anywhere to look under the page: Blueprint, Source, Memory, Silicon."
-    />
-    <meta property="og:url" content="https://nizampuram-srix.github.io/underneath/" />
-    <meta property="og:image" content="https://nizampuram-srix.github.io/underneath/og.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="The UNDERNEATH hero with a glass lens open on the page." />
-    <meta property="og:locale" content="en" />
+const DARK_IDS = ['intro', 'about', 'stack', 'now']; // sections that sit on the dark background
+const TONE_LINE = 0.7; // a section turns the background when it reaches 70% down the screen
 
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Nizampuram Srivardhan (srix) &middot; UNDERNEATH" />
-    <meta
-      name="twitter:description"
-      content="A portfolio with a lens. Hold anywhere to look under the page."
-    />
-    <meta name="twitter:image" content="https://nizampuram-srix.github.io/underneath/og.png" />
-    <meta name="twitter:image:alt" content="The UNDERNEATH hero with a glass lens open on the page." />
-  </head>
-  <body>
-    <div id="app"></div>
-    <noscript>
-      <div style="padding: 1rem; font-family: sans-serif; max-width: 40rem">
-        <h1>Nizampuram Srivardhan (srix)</h1>
-        <p>
-          First-year B.Tech CSE student. I build apps and tools, and I am learning C and
-          cybersecurity.
-        </p>
-        <ul>
-          <li>Anchor: a Flutter + Firebase app with Circle and Patient roles.</li>
-          <li>USBCam Clone: turns an Android phone into a USB webcam for Windows.</li>
-          <li>UNDERNEATH: this portfolio.</li>
-        </ul>
-        <p>
-          This page needs JavaScript to show the full site. My code is on
-          <a href="https://github.com/nizampuram-srix">github.com/nizampuram-srix</a>.
-        </p>
-      </div>
-    </noscript>
+let started = false;
+let abort = null;
+let raf = 0;
+let wrap = null;
+let moving = false; // false when the visitor wants reduced motion
+let darkEls = [];
 
-    <!-- Deep overlay: decoration only. All 4 layers are real now (steps 4 and 5). Slabs are made by JS. -->
-    <div id="deep" aria-hidden="true">
-      <div class="deep-layer" data-layer="1"></div>
-      <div class="deep-layer" data-layer="2"></div>
-      <div class="deep-layer" data-layer="3"></div>
-      <div class="deep-layer" data-layer="4"></div>
+const root = document.documentElement;
+const reduced = () =>
+  window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
-      <div class="deep-ring" data-ring="1"></div>
-      <div class="deep-ring" data-ring="2"></div>
-      <div class="deep-ring" data-ring="3"></div>
-      <div class="deep-ring" data-ring="4"></div>
-
-      <div class="deep-cursor"></div>
-
-      <div class="deep-hud"><span class="deep-hud__text">L0 &middot; SURFACE &middot; &mdash;</span></div>
-
-      <div class="deep-meter">
-        <ul class="deep-meter__ticks">
-          <li class="deep-meter__tick is-active"><span class="deep-meter__label">SURFACE</span><span class="deep-meter__mark"></span></li>
-          <li class="deep-meter__tick"><span class="deep-meter__label">BLUEPRINT</span><span class="deep-meter__mark"></span></li>
-          <li class="deep-meter__tick"><span class="deep-meter__label">SOURCE</span><span class="deep-meter__mark"></span></li>
-          <li class="deep-meter__tick"><span class="deep-meter__label">MEMORY</span><span class="deep-meter__mark"></span></li>
-          <li class="deep-meter__tick"><span class="deep-meter__label">SILICON</span><span class="deep-meter__mark"></span></li>
-        </ul>
-        <p class="deep-meter__num">0.0</p>
-      </div>
-    </div>
-
-    <script type="module" src="/src/main.js"></script>
-  </body>
-</html>
-
-===== package.json =====
-{
-  "name": "underneath",
-  "private": true,
-  "version": "1.0.0",
-  "type": "module",
-  "description": "UNDERNEATH - Nizampuram Srivardhan's layered portfolio.",
-  "author": "Nizampuram Srivardhan",
-  "homepage": "https://nizampuram-srix.github.io/underneath/",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/nizampuram-srix/underneath.git"
-  },
-  "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview",
-    "predeploy": "npm run build",
-    "deploy": "gh-pages -d dist"
-  },
-  "dependencies": {
-    "@fontsource-variable/inter": "^5.2.0",
-    "@fontsource-variable/jetbrains-mono": "^5.2.0",
-    "@fontsource/instrument-serif": "^5.2.0"
-  },
-  "devDependencies": {
-    "gh-pages": "^6.3.0",
-    "vite": "^7.0.0"
-  }
+function updateTone() {
+  const y = window.innerHeight * TONE_LINE;
+  const dark = darkEls.some((el) => {
+    const r = el.getBoundingClientRect();
+    return r.top <= y && r.bottom > y;
+  });
+  root.classList.toggle('tone-dark', dark);
 }
 
-===== PROJECT_STATE.md =====
-# PROJECT_STATE.md — UNDERNEATH
+function update() {
+  raf = 0;
+  // Clean top: only the name, photo and lines are on the screen.
+  root.classList.toggle('hero-clean', window.scrollY < window.innerHeight * 0.12);
+  updateTone();
 
-Keep every name and structure exactly as written here. Other Claude accounts do the other steps.
+  if (!moving || !wrap) return;
+  const r = wrap.getBoundingClientRect();
+  const total = r.height - window.innerHeight; // how far the hero stays pinned
+  const p = total > 0 ? Math.min(1, Math.max(0, -r.top / total)) : 0;
+  const e = p * p * (3 - 2 * p); // smoothstep
+  wrap.style.setProperty('--p', p.toFixed(4));
+  wrap.style.setProperty('--e', e.toFixed(4));
+}
 
-## THE BIG IDEA
-The page is only the top layer (Surface). A glass lens follows the cursor. When the user presses and holds, the lens drills down. Inside the circle the page opens in 4 rings: Blueprint (biggest), Source, Memory, Silicon (smallest, in the center). Let go and it springs back. Every layer is built live from the REAL content under the lens: real HTML, real bytes, real bits. A 5th layer (Human) opens when the visitor keeps holding at full depth (step 6), or with key 5 / the Layers panel (step 7). Any layer can also be "peeled" over the whole screen (step 7).
+function request() {
+  if (!raf) raf = requestAnimationFrame(update);
+}
 
-## THE LOOKS
-- Surface: paper #F3EFE6, ink #121212, one accent #FF4D00. Instrument Serif for headings, Inter for body. Calm, spacious, editorial, very professional.
-- Blueprint: #0A2A5E, white 1px lines.
-- Source: #0E0F12, syntax colors, JetBrains Mono.
-- Memory: #000000, amber #FFB000 hex dump.
-- Silicon: #000000, cyan #00E5FF zeros and ones.
-- Human: #07080A, paper-colored text, big Instrument Serif lines, accent dot.
+export function stopCinematic() {
+  if (!started) return;
+  started = false;
+  abort?.abort();
+  abort = null;
+  cancelAnimationFrame(raf);
+  raf = 0;
+  root.classList.remove('cine-on', 'hero-clean', 'tone-dark');
+  wrap?.style.removeProperty('--p');
+  wrap?.style.removeProperty('--e');
+  wrap = null;
+  darkEls = [];
+  moving = false;
+}
 
-## HARD RULES
-- Vite + plain JavaScript (ES modules). No React, no Three.js, no paid services. Fonts from @fontsource npm packages (no Google Fonts links). Free GitHub Pages hosting, so vite.config.js uses base: './'.
-- Original work only. Respect prefers-reduced-motion and prefers-contrast. The Surface must work fully without the lens (keyboard, screen reader, phone). Deep layers are decoration only: #deep is aria-hidden AND inert. (Exception: #human is a real dialog with real buttons, so it is NOT aria-hidden while open. The Surface shows the same contact info as plain text.)
-- No focus traps anywhere. Everything must work with the keyboard and show a visible focus.
-- Unknown values (email, LinkedIn, city): use a clear placeholder like YOUR_EMAIL_HERE and list it under TODO in this file.
+export function startCinematic() {
+  if (started) return stopCinematic;
+  wrap = document.getElementById('hero-scroll');
+  if (!wrap) return () => {};
 
-## HOW TO ANSWER (every step, every time)
-1. Exact file path for every file created or changed.
-2. FULL file content, never snippets or diffs.
-3. A numbered "Do this now" list (PowerShell commands, what to run, what to save).
-4. "How to verify it worked": which page to open and what to see.
-5. "If it is not showing up": the 2 or 3 most likely reasons.
-6. At the very end: the FULL updated PROJECT_STATE.md in one code block.
-Use very simple words. Keep explanations outside code under 150 words. If the answer is too long, stop at a clean file boundary, write "Part 1 of N, send continue", and wait. (The user prefers few parts: give as much as possible in one answer.)
-The user is a complete beginner (1st-year B.Tech CSE, Windows + PowerShell). Act as a patient senior developer.
-PowerShell 5.1 shows UTF-8 files garbled (â€”, Ã©) unless you use: Get-Content $f -Raw -Encoding UTF8. The files themselves are fine.
+  started = true;
+  moving = !reduced();
+  darkEls = DARK_IDS.map((id) => document.getElementById(id)).filter(Boolean);
+  abort = new AbortController();
+  const o = { signal: abort.signal, passive: true };
+  if (moving) root.classList.add('cine-on');
+  window.addEventListener('scroll', request, o);
+  window.addEventListener('resize', request, o);
+  window.addEventListener('load', request, o);
+  update();
+  return stopCinematic;
+}
 
-## NAMING RULES
-- Folder: underneath
-- Files: index.html, src/main.js, src/content.js, src/surface.js, src/styles/tokens.css, src/styles/surface.css, src/styles/deep.css, src/deep/*.js
-- Every meaningful block gets class="block" and data-block="<unique-id>" (hero, about, work-anchor, work-usbcam, stack, now, contact...).
-- Page root: <main id="surface">. Deep overlay: <div id="deep" aria-hidden="true"> (main.js also sets inert).
-- CSS variables: --paper --ink --accent --bp --src --mem --sil
+===== FILE: .\src\content.js =====
 
-## MY CONTENT (lives in src/content.js as one object)
-- Name: Nizampuram Srivardhan (handle: srix). 1st-year B.Tech CSE student at Anurag University, class of 2030. Builds apps and tools, learning C and cybersecurity.
-- Projects: (1) Anchor: Flutter + Firebase app with Circle and Patient roles (games, Today timeline, Family tab). (2) USBCam Clone: turns an Android phone into a USB webcam for Windows (Kotlin app + Python client). (3) This portfolio, UNDERNEATH. Plus one empty placeholder project.
-- Links: GitHub nizampuram-srix. All other links are placeholders.
-- Copy: short, honest, confident. No buzzword soup.
-- content.js writes special characters as \u escapes (\u00b7 = middle dot) so PowerShell and editors cannot break them.
-- Step 6 additions to content.js: contact.links[].text (the visible plain text), content.human (label, lines[3], panelTitle, privacy, showCode, hideCode, back), content.sound (label, on, off). hero.hint is used by intro.js.
-- The texts of the Layers button and panel are written in English inside src/deep/layers-ui.js (not in content.js).
-
-## STEP 2 DESIGN DIRECTION (done)
-Editorial and quiet, like a high-end print magazine. One accent (#FF4D00), used rarely. Huge Instrument Serif name (56px to 168px, tight line height) with a small accent dot. Small uppercase JetBrains Mono labels like "§ 02 — Work". 12-column grid, max 1280px, 1px hairlines, faint vertical grid-line texture (about 4%). No gradients as decoration, no glassmorphism, no stock shadows. Work = full-width numbered rows with <details> case study; hover slides the title 12px and shows a small accent bar. Stack and Now = plain typographic lists. Fade-up on scroll, off with prefers-reduced-motion. Sticky minimal header (name left, 3 links right). Strong :focus-visible. Text contrast at least 4.5:1. Quiet empty spot bottom-left of the hero (div.hero__hint) for the hint "Hold anywhere to look deeper" (shown by intro.js).
-
-## STEP 3 SPEC (done): the lens
-- #deep with 4 children .deep-layer[data-layer="1".."4"]: position fixed, inset 0, pointer-events none, layer 4 on top, each clipped with clip-path: circle(var(--rN) at var(--lx) var(--ly)). 4 thin glowing rings follow the same circles.
-- Max radii: L1 170px, L2 125px, L3 85px, L4 50px. Layer k starts opening when depth passes k-1 (easeInOutSine).
-- Hold to drill: mouse pressed 200ms or D key held (touch: 250ms, see step 7). Depth rises to 4 at about 1.1 layers per second. On release it springs back to 0 with a tiny overshoot (damped spring, ZETA 0.5; reduced motion: no spring, instant).
-- A quick click still works. After a drill, the next click is cancelled (within 400ms). While drilling: user-select none, selection cleared.
-- setAuto(true): lens ignores pointer and D key (used by the intro, the Human layer and the Layers panel).
-- HUD label "L2 · SOURCE · work-anchor" (layer name + data-block under the lens). Depth meter fixed on the right edge: 5 ticks and a number 0.0 to 4.0. ?debug in the URL shows FPS, depth, holding/free and clip/portal.
-
-## STEP 4 SPEC (done): slabs, real Blueprint (L1) and real Source (L2)
-- src/deep/slabs.js finds every [data-block] (selector '#surface [data-block], #app [data-block]'; header and footer may sit outside <main>). For each block it keeps one slab (div.slab[data-slab-layer=N][data-slab=<block id>]) inside every registered layer. Slab = position absolute, left 0, top 0, transform translate3d(x, y, 0), width and height = the block's rounded rect (viewport pixels).
-- Positions refresh only when something changed: scroll, resize, load, ResizeObserver on every block, transitionend / animationend / toggle outside #deep, document.fonts.ready. All of that only sets a dirty flag; a requestAnimationFrame flush reads all rects first, then writes only slabs that moved or resized. While the lens is closed (depth <= 0.01) nothing is flushed.
-- Lazy: layer n wakes up when depth > n - 1.5 AND the block touches the lens circle (layer max radius + 24px). Then the slab gets class is-near (display block) and build() runs (once). If a block changed size, the slab is marked stale and onResize() runs the next time it is near.
-- Blueprint: block + up to 40 descendants, 1px white outlines, corner ticks, labels, padding and margin measurement lines, 8px grid background. Node pool per slab (slab._bp).
-- Source: real DOM pretty-printed (2 spaces), text/attribute/comment values cut at 60 characters, syntax colors via span.tk-*, plus a "/* computed */" rule from getComputedStyle. 11px/15px JetBrains Mono.
-
-## STEP 5 SPEC (done): real Memory (L3) and real Silicon (L4)
-- Memory (memory.js): hex dump of the REAL bytes of block.innerText (UTF-8), 16 bytes per row, 12-digit address, ASCII column, 528px columns, max 320 rows. First line '// 0x00007FF6A000 · block hero · 312 bytes · UTF-8' (stable address from an FNV-1a hash of the block id). Continues with the bytes of block.outerHTML in dim amber. Real image bytes (first 192, Range request, same origin) with signature highlight. CSS-only read head (i.mem-head, --mem-rows).
-- Silicon (silicon.js): see step 7 for the current version. Heading mask (Inter 900) drawn big on a tiny offscreen canvas, cells inside bright cyan, outside faint (alpha 0.14); characters are the REAL bits of the block bytes (innerText bytes, then outerHTML, max 8192). Loop runs only while depth > 3.2 and stops completely otherwise. If navigator.hardwareConcurrency <= 4: 10px grid and 30 fps.
-
-## STEP 6 SPEC (done): the opening move, the Human layer, the hum
-- Intro (intro.js): once per session (sessionStorage key 'underneath:intro-seen'; ?intro replays). After fonts + 700ms: setAuto(true); lens glides top-right to the hero h1 (1.3s), drills to depth 3.2 over 2.4s, holds 0.5s, rises over 1.3s, setAuto(false). Then showHint() adds class is-visible to .hero__hint. Any pointerdown, real pointermove, keydown, wheel, touchstart or scroll (> 2px) cancels it at once (capture listeners). Reduced motion: no intro, hint shown at once.
-- Human (human.js): holding at depth >= 3.98 fills a charge ring (svg.human-charge, 1.4s; drains in 0.35s) then opens section#human.human (role=dialog, aria-modal, made by JS, child of <body>, hidden + aria-hidden while closed). Swells with a clip-path circle (0.9s; reduced motion instant). Body siblings (except #human and #deep) become inert while open. Esc or "Back to the surface" closes it and restores focus. html.human-on stops page scroll. Content: label 'LAYER 5 · HUMAN', then steps fading in one by one (line 1; line 2 + accent dot + Email/GitHub/LinkedIn buttons; line 3; the mono panel 'What this page can already see about you', read live by readDevice(), whose text is kept in one string DEVICE_CODE, shown by the 'Show the code' toggle AND run with new Function). 'Read on your device. Sent nowhere.' No network calls. Sends window event 'underneath:human' { open }.
-- Sound (sound.js): button.sound-toggle (OFF by default; AudioContext made on first click), 3 oscillators -> low-pass -> gain; pitch, filter and loudness rise with depth; steady 130.8 Hz in Human; pauses when the tab is hidden.
-- Surface contact: main.js adds ul.contact__plain with visible text for each contact link.
-
-## STEP 7 SPEC (done): phones, keyboards, screen readers, speed
-- Changed files: lens.js, slabs.js, silicon.js, hud.js, human.js, deep.css, main.js. New: layers-ui.js, perf.js. index.html, content.js, surface.js and the other layer files were not changed.
-- Touch (lens.js): long-press 250ms (HOLD_MS_TOUCH) starts the drill. The lens sits 72px above the finger (TOUCH_OFFSET_Y, never above y = 8px). Dragging moves the lens; release springs back. A finger that moves more than 10px before the long-press is a scroll. The non-passive touchmove listener (preventDefault) exists ONLY while a finger drills (blockTouchScroll). CSS: html.deep-on and body touch-action: manipulation; html.is-drilling touch-action: none. Presses on [data-no-lens], .sound-toggle and #human never start a drill.
-- Reduced motion (lens.js): lens position, depth and peel change instantly (no spring, no easing). No glow, no intro, instant Human swap.
-- Visibility: lens.js releases any hold and stops its loop when the tab is hidden, and restarts when it is visible. perf.js sets html.tab-hidden (CSS pauses every animation). silicon.js and human.js loops stop when hidden. sound.js suspends.
-- Peel (lens.js): setPeel(n) (n 1 to 4, 0 = off) grows layer n over the whole screen in 0.45s (instant with reduced motion); the other layers shrink. getPeel() = the peeled layer (stays set while closing). getDepth() = max(real depth, peeled layer), so slabs, hud, silicon, sound and human keep working. #deep gets class is-peeled. In peel, slabs.js builds the layer's slab for EVERY block within 100px of the screen (inView), not only near the lens. The HUD label says "full page" and is pinned top-left (CSS).
-- Layers button (layers-ui.js): div.layers[data-no-lens] fixed bottom-right (bottom 72px, z-index 105; the sound button is at bottom 16px, also z-index 105 so both stay above #deep). button.layers__fab (min 44px, aria-expanded, aria-controls=layers-panel; shows the active layer name). div#layers-panel.layers__panel[role=group] with: label + output + input#layers-depth (range 0 to 4, step 0.1), checkbox#layers-peel "Peel the whole page", 5 buttons (Blueprint, Source, Memory, Silicon, Human; aria-pressed; each shows its key), "Back to the surface" (0), a status line and a hint. Slider: opens the lens at the CENTER of the screen (setAuto(true) + moveTo(center) + setDepthTarget(d)); with Peel on it snaps to whole layers and peels. Layer buttons: peel if Peel is on, else lens at depth n; button 5 opens Human. Back to the surface: setPeel(0), setDepthTarget(0), setAuto(false). The panel is NOT a dialog (no focus trap); Esc closes it (first Esc returns to the Surface if a layer is shown).
-- Keyboard (layers-ui.js): 1 to 4 = peel that layer, 5 = Human (openHuman), 0 or Esc = Surface. Ignored while typing in text fields, with Ctrl/Alt/Meta, while Human is open (it has its own Esc), and when the event was already handled. Live region: div.layers__live[role=status][aria-live=polite] says 'Layer: Source. Decorative view.' (Surface: 'Layer: Surface. The real page.' Human: 'Layer: Human. Contact links and what this page can see about you.'). A visible badge on the Layers button and the panel status line show the active layer.
-- Accessibility: main.js sets aria-hidden="true" and inert on #deep. Human no longer traps Tab (the page behind is inert; Esc always leaves). prefers-contrast: more is handled in deep.css (thicker outlines, stronger text, no faint grid, Silicon canvas brightened with a CSS filter).
-- Speed (slabs): .slab uses contain: layout paint. Slabs live in div.deep-inner inside each .deep-layer (made by slabs.js registerLayer).
-- Portal fallback (perf.js + deep.css): html.is-portal makes each .deep-layer a small circle div (width/height = 2 x radius, border-radius 50%, overflow hidden, transform translate3d to the lens) and moves .deep-inner the opposite way, so slabs keep viewport coordinates. Each layer has --rr = its own radius variable. Turned on by ?portal, or automatically when FPS (measured over 2s, after a 400ms warm-up) is below 45 while the lens is open; it stays on until reload.
-- Silicon (silicon.js): glyph atlas (4 pre-drawn glyphs) instead of fillText; when layer 4 is peeled, the canvas covers the part of the block that is on screen (max 36000 cells, ticks every 440ms). Streaming is OFF (tick stays 0) when navigator.connection.saveData is true, when cores <= 4, or with reduced motion.
-- Debug: ?debug shows FPS, depth, holding/free and clip|portal. ?portal forces the portal fallback. ?intro replays the intro.
-
-## FILE TREE
-```
-underneath/
-  index.html
-  package.json
-  vite.config.js
-  PROJECT_STATE.md
-  .gitignore                 (made by Vite)
-  src/
-    main.js
-    content.js
-    surface.js
-    styles/
-      tokens.css
-      surface.css
-      deep.css
-    deep/
-      lens.js
-      hud.js
-      slabs.js
-      blueprint.js
-      source.js
-      memory.js
-      silicon.js
-      intro.js
-      human.js
-      sound.js
-      layers-ui.js
-      perf.js
-```
-
-## LENS API (src/deep/lens.js, exactly these exports)
-- startLens(): finds #deep, adds listeners, adds class deep-on on <html>. Safe to call twice.
-- stopLens(): removes listeners, resets radii to 0, removes state classes.
-- moveTo(x, y): where the lens should go (viewport pixels). It eases there (instant with reduced motion).
-- setDepthTarget(d): 0 to 4. Where depth springs to when the user is NOT holding (default 0).
-- setAuto(on): true = ignore pointer and D key. Adds class is-auto on #deep.
-- getDepth(): number from 0 to 4. While a layer is peeled, at least that layer number.
-- isHolding(): true while the user is drilling (hold passed 200ms mouse / 250ms touch, or D key down).
-- onDepth(fn): fn(depth, { x, y, holding, layer }) runs on every frame the lens loop runs. Returns a function that removes the listener. layer = 0 to 4.
-- setPeel(n): NEW (step 7). n 1 to 4 = show that layer on the whole screen, 0 = back.
-- getPeel(): NEW (step 7). The peeled layer (1 to 4) or 0 (stays set while closing).
-The loop (requestAnimationFrame) stops when nothing moves and restarts on input. It does not run while the tab is hidden.
-
-## SLABS API (src/deep/slabs.js, exactly these exports)
-- registerLayer(n, { build(slabEl, blockEl, rect), onResize(slabEl, blockEl, rect) }): plug layer n (1 to 4) in. build runs the first time the lens touches the block (or, when the layer is peeled, when the block is on screen). onResize runs when the block changed size after that (if missing, build runs again, so build must be safe to run twice and should reuse its nodes). rect = blockEl.getBoundingClientRect(). Returns a function that unplugs the layer. Do reads first, then writes, and keep slab content inside the slab (positions relative to the block's top-left).
-- startSlabs(), stopSlabs(), refreshSlabs() as before.
-- Plug-in files export `{ build, onResize }` (named and default). All 4 layers are registered in src/main.js before startSlabs().
-
-## CSS VARIABLES ON #deep (written by lens.js every frame, all in px)
---lx --ly (lens center), --r1 --r2 --r3 --r4 (circle radius of each layer; huge while peeled).
-Each .deep-layer also has --rr (its own radius, set in deep.css). Defaults live in deep.css.
-
-## DEEP DOM (index.html) AND CLASSES
-- #deep (aria-hidden, inert) > .deep-layer[data-layer=1..4] (each gets one div.deep-inner made by slabs.js, which holds the slabs), .deep-ring[data-ring=1..4], .deep-cursor, .deep-hud (> .deep-hud__text), .deep-meter (> ul.deep-meter__ticks > li.deep-meter__tick > .deep-meter__label + .deep-meter__mark, and p.deep-meter__num), .deep-debug (made by JS with ?debug), svg.human-charge (made by human.js).
-- Made by JS: .slab[data-slab-layer][data-slab] (+ .is-near).
-  - Layer 1: .bp-box (+ .bp-box--root), .bp-label, .bp-dim (.bp-dim--pad / .bp-dim--mar, .is-v / .is-h, data-v).
-  - Layer 2: pre.src-html, pre.src-rule, .src-fade, .src-swatch, syntax classes .tk-tag .tk-attr .tk-str .tk-com .tk-pun .tk-txt .tk-sel .tk-prop .tk-val.
-  - Layer 3: i.mem-head, pre.mem-col, span.mem-addr, span.mem-hex, span.mem-asc, span.mem-com, span.mem-dim, b.mem-sig. CSS variable --mem-rows on the slab.
-  - Layer 4: canvas.sil-canvas.
-- Made by JS in <body>:
-  - section#human.human[role=dialog] > .human__top (p.human__label#human-label, button.human__back > span.human__esc) and .human__stage (p.human__line.human__step, div.human__step.human__me (p.human__line + span.human__dot + ul.human__links > li > a.human__btn), p.human__line.human__step, section.human__panel.human__step (h2.human__panel-title, dl.human__facts > div.human__fact > dt + dd, p.human__privacy, button.human__toggle, pre.human__code#human-code)). Class .is-shown on a .human__step shows it.
-  - button.sound-toggle (.is-on; svg parts .sound-toggle__waves and .sound-toggle__off).
-  - div.layers[data-no-lens] > div#layers-panel.layers__panel (p.layers__title#layers-title, label.layers__label (+ output.layers__out#layers-depth-out), input.layers__range#layers-depth, label.layers__check > input#layers-peel, ul.layers__list > li > button.layers__btn (> kbd.layers__key), button.layers__btn.layers__back, p.layers__status, p.layers__hint) + button.layers__fab (> span.layers__icon, span.layers__fab-text, span.layers__now).
-  - div.layers__live[role=status][aria-live=polite] (visually hidden).
-- Inside the contact block: ul.contact__plain > li > span.contact__plain-label + a.
-- State classes: html.deep-on, html.is-drilling, html.human-on, html.tab-hidden, html.is-portal, #deep.is-open (effective depth above 0.01), #deep.is-pressing, #deep.is-auto, #deep.is-peeled, #deep[data-cursor=on|off], .deep-ring.is-open, .deep-meter__tick.is-active, .deep-hud[data-side=left], .layers__fab.is-active.
-- z-index: #deep 100 (above sticky header 20 and skip link 30), .sound-toggle and .layers 105, #human 110. Everything inside #deep has pointer-events none.
-- index.html uses HTML entities (&middot; &mdash;) instead of typed special characters.
-
-## WHAT EACH OTHER FILE EXPORTS
-- src/deep/hud.js: `startHud()` (HUD text, meter, ?debug panel). Returns a cleanup function.
-- src/deep/blueprint.js, source.js, memory.js, silicon.js: `export const <name>` and `export default <name>` = { build, onResize }.
-- src/deep/intro.js: `startIntro({ hint })`, `showHint()`.
-- src/deep/human.js: `startHuman(content)` (returns stopHuman), `stopHuman()`, `openHuman(x, y)`, `closeHuman()`, `isHumanOpen()`.
-- src/deep/sound.js: `startSound(options)` (returns stopSound), `stopSound()`.
-- src/deep/layers-ui.js: `startLayersUi()` (returns stopLayersUi), `stopLayersUi()`.
-- src/deep/perf.js: `startPerf()` (returns stopPerf), `stopPerf()`, `setPortal(on)`, `isPortal()`.
-- src/content.js: `export const content` and `export default content`.
-- src/surface.js: `export function renderSurface(root, content)` (unchanged).
-- src/main.js: no exports. Imports fonts and CSS, renders the Surface, makes #deep inert, adds the plain contact list (addPlainContact), runs setupReveal(), startLens(), startHud(), registerLayer(1..4), startSlabs(), startHuman(content), startSound(content.sound), startLayersUi(), startPerf(), startIntro({ hint }).
-- src/styles/tokens.css: all CSS variables (unchanged).
-- vite.config.js: default export, base './'.
-- package.json scripts: dev, build, preview, predeploy (runs build), deploy (gh-pages -d dist). For the phone: npm run dev -- --host.
-
-## BLOCKS ON THE SURFACE (data-block ids)
-header, hero, about, work-head, work-anchor, work-usbcam, work-underneath, work-placeholder, stack, now, contact, footer.
-(section#work itself is not a block. Its heading is block work-head.)
-
-## DONE
-- Step 1: Vite project, fonts, scripts, semantic Surface, basic styles.
-- Step 2: full editorial Surface design.
-- Step 3: the lens.
-- Step 4: slabs.js, real Blueprint layer 1, real Source layer 2.
-- Step 5: real Memory layer 3 and real Silicon layer 4.
-- Step 6: opening move (intro.js), Human layer (human.js), hum (sound.js), plain contact list, hero hint.
-- Step 7: touch long-press with the lens above the finger, peel, Layers button + panel, keys 0 to 5 with live region, a11y (inert #deep, no focus trap, prefers-contrast, reduced motion), speed (tab-hidden pause, contain: layout paint, portal fallback, FPS check, saveData / low-core silicon).
-
-## NEXT (step 8)
-- Final polish and launch: test on the real phone, fix what the checklist finds, fill the TODO placeholders, move addPlainContact into surface.js, pre-render the Surface HTML at build time (no-JS fallback), add Anchor screenshots, git repo + `npm run deploy` to GitHub Pages.
-
-## TODO (placeholders to fill)
-- YOUR_EMAIL_HERE (contact.links Email: href and text)
-- YOUR_LINKEDIN_URL_HERE (contact.links LinkedIn: href and text)
-- YOUR_CITY_HERE (person.location and contact.text)
-- YOUR_ANCHOR_REPO_URL_HERE (work-anchor link)
-- YOUR_USBCAM_REPO_URL_HERE (work-usbcam link)
-- YOUR_UNDERNEATH_REPO_URL_HERE (work-underneath link)
-- YOUR_YEAR_HERE (year of Anchor, USBCam Clone, and the placeholder project; shows as a dash until filled)
-- PROJECT_NAME_HERE, YOUR_ONE_LINE_HERE and the text of the placeholder project (work-placeholder)
-- Rewrite the case-study text (description + study) in your own words
-- GitHub Pages: make a git repo, add a remote, then run `npm run deploy`
-
-## KNOWN ISSUES
-- The Surface is built by JavaScript. With JavaScript off, only a short message shows (noscript). Later step: pre-render the HTML at build time.
-- Accent #FF4D00 on paper is about 2.9:1 contrast, so it is used only for the dot, the hover bar, the charge ring and focus outlines, never for text on paper.
-- Header shows only 3 links. It may wrap to two lines at about 360px.
-- Placeholder labels (coming soon), dashes and the greyed project are visible on the page until filled.
-- Lens: the native mouse cursor stays visible when idle (the 10px ring trails it). It is hidden only while drilling.
-- Lens: the D key may clash with screen-reader shortcuts. Keys 0 to 5 may clash with screen-reader quick keys in browse mode. The Surface does not need them.
-- Lens: the overshoot is a small re-open of layer 1 (about 5px) just after it closes. With reduced motion it is off.
-- Lens: after a drill, any click within 400ms is cancelled. A press on a link that lasts over 200ms (touch: 250ms) drills instead of opening it.
-- Touch: touch-action is read when the finger lands. Page scrolling is blocked after the long-press only by the non-passive touchmove listener, so a finger that already started scrolling cannot start a drill.
-- Layers panel: while a slider or panel layer is on, the lens is in "auto" mode and ignores the mouse until the slider goes to 0, Esc, or "Back to the surface". With Peel on, the slider snaps to whole numbers.
-- Layers panel: key 5 and the 5th button open Human, so Human is no longer reachable only by holding.
-- Peel: layers 3 and 4 build for every block on screen, which is heavier on big screens (Silicon is capped at 36000 cells and ticks every 440ms).
-- Slabs: contain: layout paint clips Blueprint corner ticks and measurement lines that stick out of a slab (decoration only).
-- Slabs: LAYER_RADII in slabs.js repeats the max radii of lens.js (170, 125, 85, 50), and silicon.js repeats 50 (MAX_R). human.js repeats 50 (START_R) and 3.98 as the full-depth level. Change them together.
-- Slabs: the fade-up reveal moves blocks a few pixels; slabs are corrected when it ends (transitionend), so a drill during the first moments of a reveal can be a few pixels off.
-- Blueprint: it draws at most 40 child elements per block, level by level.
-- Source: long lines are cropped at the slab edge. Short blocks (like header) show only a few lines.
-- Source, Blueprint, Memory and Silicon build once per block and size. If only the text of a block changes (same size), the slab is not rebuilt.
-- Memory: columns are 528px; on a phone narrower than that a column is cut at the slab edge. Max 320 rows per slab. Image bytes: untested with real images (no Anchor screenshots yet). Text in a closed <details> is not in the dump.
-- Silicon: the heading mask uses Inter; letters are drawn from the block center, so the lens sees only parts of the big letters. Prefers-contrast uses a CSS filter on the canvas.
-- Portal fallback: once on, it stays on until reload. The FPS check can also trigger on 30 Hz screens or battery-saver mode (it is only a lighter drawing mode, nothing breaks).
-- Intro: needs div.hero__hint (it exists in surface.js). If the hero is not on screen (page restored scrolled down), the intro is skipped and only the hint shows. It is marked "seen" only when it starts.
-- Human: the device facts use new Function (the same string is shown on screen). A strict Content-Security-Policy without 'unsafe-eval' would block it; then the panel shows "Device: not available here". GitHub Pages sets no such policy.
-- Human: while it is open, the Layers and sound buttons are inert under the dark page.
-- Sound: browsers need a click first, so sound is off until the speaker button is pressed. Mobile browsers may keep the hum silent if the phone is on silent.
-- Contact: ul.contact__plain is added by main.js and styled in deep.css. Later: move it into surface.js and surface.css.
-- Layers panel texts are English strings inside layers-ui.js, not in content.js.
-
-===== README.md =====
-# UNDERNEATH
-
-A layered portfolio by Nizampuram Srivardhan (srix). The page is only the top layer. A glass lens follows your cursor. Press and hold, and the page opens underneath it.
-
-Live: https://nizampuram-srix.github.io/underneath/
-
-## Run it
-
-```powershell
-npm install
-npm run dev            # http://localhost:5173
-npm run dev -- --host  # open it on your phone too
-npm run build          # makes the dist folder
-npm run deploy         # builds and publishes to GitHub Pages (gh-pages branch)
-```
-
-Handy URL flags: `?debug` (FPS panel), `?intro` (replay the intro), `?portal` (light drawing mode), `?og` (screenshot mode).
-
-## How the layers work
-
-1. **Surface** is the real page: plain HTML, keyboard and screen reader friendly.
-2. **Blueprint and Source** are built live from the real block under the lens: its boxes and measurements, then its real HTML and CSS.
-3. **Memory** shows the real bytes of the block's text as an amber hex dump.
-4. **Silicon** draws the same bytes as real zeros and ones inside the big letters.
-5. **Human** opens when you keep holding at full depth (or press 5): contact links and what the page can see about you, read on your device and sent nowhere.
-
-Keys: `D` (hold) to drill, `1` to `4` to peel a layer, `5` for Human, `0` or `Esc` for the Surface.
-
-## Credits
-
-- Original design and code by Nizampuram Srivardhan, built with the help of Claude (Anthropic).
-- Fonts via Fontsource (open license): Instrument Serif, Inter, JetBrains Mono.
-- Built with Vite. Published with gh-pages on GitHub Pages.
-
-===== vite.config.js =====
-import { defineConfig } from 'vite';
-
-// base './' makes the built site work on GitHub Pages in a sub-folder.
-export default defineConfig({
-  base: './',
-});
-
-===== public\404.html =====
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="robots" content="noindex" />
-    <meta name="theme-color" content="#F3EFE6" />
-    <title>404 &middot; UNDERNEATH</title>
-    <link rel="icon" type="image/svg+xml" href="/underneath/favicon.svg" />
-    <style>
-      :root { --paper: #F3EFE6; --ink: #121212; --accent: #FF4D00; --muted: #5A564D; }
-      * { box-sizing: border-box; }
-      html, body { height: 100%; margin: 0; }
-      body {
-        background-color: var(--paper);
-        background-image: repeating-linear-gradient(
-          90deg, rgba(18, 18, 18, 0.04) 0, rgba(18, 18, 18, 0.04) 1px, transparent 1px, transparent 96px);
-        color: var(--ink);
-        font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-        display: grid;
-        place-items: center;
-        padding: 24px;
-      }
-      main { width: 100%; max-width: 760px; border-top: 1px solid var(--ink); padding-top: 24px; }
-      .label {
-        font-family: ui-monospace, "JetBrains Mono", Consolas, monospace;
-        font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 0 0 24px;
-      }
-      h1 {
-        font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
-        font-weight: 400; font-size: clamp(48px, 11vw, 120px); line-height: 0.95; margin: 0 0 24px;
-      }
-      .dot { display: inline-block; width: 0.14em; height: 0.14em; background: var(--accent); border-radius: 50%; margin-left: 0.06em; }
-      p { font-size: 18px; line-height: 1.55; max-width: 34em; margin: 0 0 28px; }
-      .links { display: flex; flex-wrap: wrap; gap: 12px 28px; }
-      a { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; padding: 8px 0; min-height: 44px; }
-      a:hover { text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
-      a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
-      @media (prefers-contrast: more) { body { background-image: none; } .label { color: var(--ink); } }
-    </style>
-  </head>
-  <body>
-    <main>
-      <p class="label">&sect; 404 &mdash; Not found</p>
-      <h1>This layer does not exist<span class="dot"></span></h1>
-      <p>There is nothing at this address. Go back to the surface and look again.</p>
-      <div class="links">
-        <a href="/underneath/">Back to the surface</a>
-        <a href="https://nizampuram-srix.github.io/">Choose another site</a>
-      </div>
-    </main>
-  </body>
-</html>
-
-===== public\favicon.svg =====
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <circle cx="16" cy="16" r="14" fill="none" stroke="#FF4D00" stroke-width="2.5"/>
-  <circle cx="16" cy="16" r="6" fill="#FF4D00"/>
-</svg>
-
-
-===== public\icons.svg =====
-<svg xmlns="http://www.w3.org/2000/svg">
-  <symbol id="bluesky-icon" viewBox="0 0 16 17">
-    <g clip-path="url(#bluesky-clip)"><path fill="#08060d" d="M7.75 7.735c-.693-1.348-2.58-3.86-4.334-5.097-1.68-1.187-2.32-.981-2.74-.79C.188 2.065.1 2.812.1 3.251s.241 3.602.398 4.13c.52 1.744 2.367 2.333 4.07 2.145-2.495.37-4.71 1.278-1.805 4.512 3.196 3.309 4.38-.71 4.987-2.746.608 2.036 1.307 5.91 4.93 2.746 2.72-2.746.747-4.143-1.747-4.512 1.702.189 3.55-.4 4.07-2.145.156-.528.397-3.691.397-4.13s-.088-1.186-.575-1.406c-.42-.19-1.06-.395-2.741.79-1.755 1.24-3.64 3.752-4.334 5.099"/></g>
-    <defs><clipPath id="bluesky-clip"><path fill="#fff" d="M.1.85h15.3v15.3H.1z"/></clipPath></defs>
-  </symbol>
-  <symbol id="discord-icon" viewBox="0 0 20 19">
-    <path fill="#08060d" d="M16.224 3.768a14.5 14.5 0 0 0-3.67-1.153c-.158.286-.343.67-.47.976a13.5 13.5 0 0 0-4.067 0c-.128-.306-.317-.69-.476-.976A14.4 14.4 0 0 0 3.868 3.77C1.546 7.28.916 10.703 1.231 14.077a14.7 14.7 0 0 0 4.5 2.306q.545-.748.965-1.587a9.5 9.5 0 0 1-1.518-.74q.191-.14.372-.293c2.927 1.369 6.107 1.369 8.999 0q.183.152.372.294-.723.437-1.52.74.418.838.963 1.588a14.6 14.6 0 0 0 4.504-2.308c.37-3.911-.63-7.302-2.644-10.309m-9.13 8.234c-.878 0-1.599-.82-1.599-1.82 0-.998.705-1.82 1.6-1.82.894 0 1.614.82 1.599 1.82.001 1-.705 1.82-1.6 1.82m5.91 0c-.878 0-1.599-.82-1.599-1.82 0-.998.705-1.82 1.6-1.82.893 0 1.614.82 1.599 1.82 0 1-.706 1.82-1.6 1.82"/>
-  </symbol>
-  <symbol id="documentation-icon" viewBox="0 0 21 20">
-    <path fill="none" stroke="#aa3bff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35" d="m15.5 13.333 1.533 1.322c.645.555.967.833.967 1.178s-.322.623-.967 1.179L15.5 18.333m-3.333-5-1.534 1.322c-.644.555-.966.833-.966 1.178s.322.623.966 1.179l1.534 1.321"/>
-    <path fill="none" stroke="#aa3bff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35" d="M17.167 10.836v-4.32c0-1.41 0-2.117-.224-2.68-.359-.906-1.118-1.621-2.08-1.96-.599-.21-1.349-.21-2.848-.21-2.623 0-3.935 0-4.983.369-1.684.591-3.013 1.842-3.641 3.428C3 6.449 3 7.684 3 10.154v2.122c0 2.558 0 3.838.706 4.726q.306.383.713.671c.76.536 1.79.64 3.581.66"/>
-    <path fill="none" stroke="#aa3bff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35" d="M3 10a2.78 2.78 0 0 1 2.778-2.778c.555 0 1.209.097 1.748-.047.48-.129.854-.503.982-.982.145-.54.048-1.194.048-1.749a2.78 2.78 0 0 1 2.777-2.777"/>
-  </symbol>
-  <symbol id="github-icon" viewBox="0 0 19 19">
-    <path fill="#08060d" fill-rule="evenodd" d="M9.356 1.85C5.05 1.85 1.57 5.356 1.57 9.694a7.84 7.84 0 0 0 5.324 7.44c.387.079.528-.168.528-.376 0-.182-.013-.805-.013-1.454-2.165.467-2.616-.935-2.616-.935-.349-.91-.864-1.143-.864-1.143-.71-.48.051-.48.051-.48.787.051 1.2.805 1.2.805.695 1.194 1.817.857 2.268.649.064-.507.27-.857.49-1.052-1.728-.182-3.545-.857-3.545-3.87 0-.857.31-1.558.8-2.104-.078-.195-.349-1 .077-2.078 0 0 .657-.208 2.14.805a7.5 7.5 0 0 1 1.946-.26c.657 0 1.328.092 1.946.26 1.483-1.013 2.14-.805 2.14-.805.426 1.078.155 1.883.078 2.078.502.546.799 1.247.799 2.104 0 3.013-1.818 3.675-3.558 3.87.284.247.528.714.528 1.454 0 1.052-.012 1.896-.012 2.156 0 .208.142.455.528.377a7.84 7.84 0 0 0 5.324-7.441c.013-4.338-3.48-7.844-7.773-7.844" clip-rule="evenodd"/>
-  </symbol>
-  <symbol id="social-icon" viewBox="0 0 20 20">
-    <path fill="none" stroke="#aa3bff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35" d="M12.5 6.667a4.167 4.167 0 1 0-8.334 0 4.167 4.167 0 0 0 8.334 0"/>
-    <path fill="none" stroke="#aa3bff" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.35" d="M2.5 16.667a5.833 5.833 0 0 1 8.75-5.053m3.837.474.513 1.035c.07.144.257.282.414.309l.93.155c.596.1.736.536.307.965l-.723.73a.64.64 0 0 0-.152.531l.207.903c.164.715-.213.991-.84.618l-.872-.52a.63.63 0 0 0-.577 0l-.872.52c-.624.373-1.003.094-.84-.618l.207-.903a.64.64 0 0 0-.152-.532l-.723-.729c-.426-.43-.289-.864.306-.964l.93-.156a.64.64 0 0 0 .412-.31l.513-1.034c.28-.562.735-.562 1.012 0"/>
-  </symbol>
-  <symbol id="x-icon" viewBox="0 0 19 19">
-    <path fill="#08060d" fill-rule="evenodd" d="M1.893 1.98c.052.072 1.245 1.769 2.653 3.77l2.892 4.114c.183.261.333.48.333.486s-.068.089-.152.183l-.522.593-.765.867-3.597 4.087c-.375.426-.734.834-.798.905a1 1 0 0 0-.118.148c0 .01.236.017.664.017h.663l.729-.83c.4-.457.796-.906.879-.999a692 692 0 0 0 1.794-2.038c.034-.037.301-.34.594-.675l.551-.624.345-.392a7 7 0 0 1 .34-.374c.006 0 .93 1.306 2.052 2.903l2.084 2.965.045.063h2.275c1.87 0 2.273-.003 2.266-.021-.008-.02-1.098-1.572-3.894-5.547-2.013-2.862-2.28-3.246-2.273-3.266.008-.019.282-.332 2.085-2.38l2-2.274 1.567-1.782c.022-.028-.016-.03-.65-.03h-.674l-.3.342a871 871 0 0 1-1.782 2.025c-.067.075-.405.458-.75.852a100 100 0 0 1-.803.91c-.148.172-.299.344-.99 1.127-.304.343-.32.358-.345.327-.015-.019-.904-1.282-1.976-2.808L6.365 1.85H1.8zm1.782.91 8.078 11.294c.772 1.08 1.413 1.973 1.425 1.984.016.017.241.02 1.05.017l1.03-.004-2.694-3.766L7.796 5.75 5.722 2.852l-1.039-.004-1.039-.004z" clip-rule="evenodd"/>
-  </symbol>
-</svg>
-
-
-===== public\og.png =====
-[binary file, 271509 bytes]
-
-===== src\content.js =====
 // All the words on the site live here. Edit this file, not surface.js.
-// Any value that starts with YOUR_ is a placeholder (see TODO in PROJECT_STATE.md).
+// Fill your details in the "me" object below. An empty '' means "hide it". Nothing is invented.
 // Special characters are written as \u escapes on purpose (\u00b7 is the middle dot).
+
+const me = {
+  email: '',
+  linkedin: '',
+  github: 'https://github.com/nizampuram-srix',
+  city: '',
+  anchor: { repo: '', year: '' },
+  usbcam: { repo: '', year: '' },
+  underneath: { repo: '' },
+};
+
+const has = (v) => typeof v === 'string' && v.trim() !== '';
+const codeLinks = (repo) => (has(repo) ? [{ label: 'Code', href: repo }] : []);
 
 export const content = {
   site: {
@@ -518,7 +115,7 @@ export const content = {
     handle: 'srix',
     school: 'Anurag University',
     classOf: 2030,
-    location: 'YOUR_CITY_HERE',
+    location: me.city,
   },
 
   // Header shows these 3 links.
@@ -535,10 +132,23 @@ export const content = {
       "I'm Srivardhan (srix), a first-year B.Tech CSE student at Anurag University. I am learning C and cybersecurity, and I like to see how things work underneath.",
     actions: [
       { label: 'See my work', href: '#work' },
-      { label: 'GitHub', href: 'https://github.com/nizampuram-srix' },
+      { label: 'GitHub', href: me.github },
     ],
     // Shown by src/deep/intro.js after the opening move (or at once if motion is reduced).
     hint: 'Hold anywhere to look deeper',
+    // The photo file is public/me.jpg. The path is relative so it works on GitHub Pages.
+    photo: {
+      src: './me.jpg',
+      alt: 'Portrait of Srivardhan: a young man with short dark hair and a dark shirt, in front of a light background.',
+      caption: 'srix \u00b7 Class of 2030',
+    },
+    // Three short lines, made only from my own facts:
+    // analytical skills / can work for hours without breaks / consistent.
+    facts: [
+      'I think problems through.',
+      'Hours of focus, no breaks.',
+      'Consistent, day after day.',
+    ],
   },
 
   about: {
@@ -552,25 +162,25 @@ export const content = {
 
   work: {
     heading: 'Work',
-    intro: 'Things I have built, and one space for the next one.',
+    intro: 'Things I have built.',
     projects: [
       {
         id: 'work-anchor',
         title: 'Anchor',
         kind: 'Mobile app',
-        year: 'YOUR_YEAR_HERE',
+        year: me.anchor.year,
         tagline: 'An app with two roles: Circle and Patient.',
         description: 'Anchor has games, a Today timeline and a Family tab.',
         study: ['The app is built with Flutter, and Firebase is the backend.'],
         tags: ['Flutter', 'Firebase'],
-        links: [{ label: 'Code', href: 'YOUR_ANCHOR_REPO_URL_HERE' }],
+        links: codeLinks(me.anchor.repo),
         placeholder: false,
       },
       {
         id: 'work-usbcam',
         title: 'USBCam Clone',
         kind: 'Android app + Windows client',
-        year: 'YOUR_YEAR_HERE',
+        year: me.usbcam.year,
         tagline: 'Turns an Android phone into a USB webcam for Windows.',
         description:
           'A Kotlin app runs on the phone. A Python client runs on the Windows PC.',
@@ -578,7 +188,7 @@ export const content = {
           'The phone and the PC each run their own piece. Together they let Windows use the phone as a USB webcam.',
         ],
         tags: ['Kotlin', 'Python', 'Android', 'Windows'],
-        links: [{ label: 'Code', href: 'YOUR_USBCAM_REPO_URL_HERE' }],
+        links: codeLinks(me.usbcam.repo),
         placeholder: false,
       },
       {
@@ -594,20 +204,8 @@ export const content = {
           'The Surface comes first. The glass lens and the deeper layers are added step by step.',
         ],
         tags: ['JavaScript', 'Vite', 'CSS'],
-        links: [{ label: 'Code', href: 'YOUR_UNDERNEATH_REPO_URL_HERE' }],
+        links: codeLinks(me.underneath.repo),
         placeholder: false,
-      },
-      {
-        id: 'work-placeholder',
-        title: 'PROJECT_NAME_HERE',
-        kind: 'Coming soon',
-        year: 'YOUR_YEAR_HERE',
-        tagline: 'YOUR_ONE_LINE_HERE',
-        description: 'A new project will go here.',
-        study: [],
-        tags: [],
-        links: [],
-        placeholder: true,
       },
     ],
   },
@@ -636,17 +234,26 @@ export const content = {
 
   contact: {
     heading: 'Contact',
-    text: 'Email is the best place to start. I am based in YOUR_CITY_HERE.',
+    text:
+      (has(me.email)
+        ? 'Email is the best place to start.'
+        : 'GitHub is the best place to find me.') +
+      (has(me.city) ? ` I am based in ${me.city}.` : ''),
     // "text" is the plain text shown on the Surface (main.js) so nobody needs the secret layer.
+    // Items with no value are left out.
     links: [
-      { label: 'Email', href: 'mailto:YOUR_EMAIL_HERE', text: 'YOUR_EMAIL_HERE' },
+      has(me.email) && { label: 'Email', href: `mailto:${me.email}`, text: me.email },
       {
         label: 'GitHub',
-        href: 'https://github.com/nizampuram-srix',
-        text: 'github.com/nizampuram-srix',
+        href: me.github,
+        text: me.github.replace(/^https?:\/\//, ''),
       },
-      { label: 'LinkedIn', href: 'YOUR_LINKEDIN_URL_HERE', text: 'YOUR_LINKEDIN_URL_HERE' },
-    ],
+      has(me.linkedin) && {
+        label: 'LinkedIn',
+        href: me.linkedin,
+        text: me.linkedin.replace(/^https?:\/\//, ''),
+      },
+    ].filter(Boolean),
   },
 
   // Step 6: the secret 5th layer (src/deep/human.js).
@@ -674,7 +281,8 @@ export const content = {
 
 export default content;
 
-===== src\main.js =====
+===== FILE: .\src\main.js =====
+
 // Entry point. Loads fonts and styles, builds the Surface,
 // then loads the lens and the layers after the page is ready (step 8).
 import '@fontsource/instrument-serif/400.css';
@@ -689,11 +297,15 @@ import './styles/polish.css';
 
 import { content } from './content.js';
 import { renderSurface } from './surface.js';
+import { startCinematic } from './cinematic.js';
 
 // Title and description now live in index.html (the single source of truth for SEO).
 document.documentElement.lang = content.site.lang;
 
 renderSurface(document.getElementById('app'), content);
+
+// The hero scroll move (Blender-style camera). Needs the Surface to exist.
+startCinematic();
 
 // The deep overlay is decoration only: hidden from screen readers AND not focusable.
 const deepEl = document.getElementById('deep');
@@ -823,7 +435,8 @@ function boot() {
 if (document.readyState === 'complete') boot();
 else window.addEventListener('load', boot, { once: true });
 
-===== src\surface.js =====
+===== FILE: .\src\surface.js =====
+
 // Builds the Surface (the top layer) as clean, semantic HTML.
 // Export: renderSurface(root, content) -> returns the <main id="surface"> element.
 
@@ -840,9 +453,9 @@ const isPlaceholder = (value = '') => String(value).includes('YOUR_');
 
 const pad = (n) => String(n).padStart(2, '0');
 
-// Small mono label like "§ 02 — Work". Decoration only: the <h2> already says it.
+// Small mono label like "Â§ 02 â€” Work". Decoration only: the <h2> already says it.
 const renderLabel = (n, name) =>
-  `<p class="label" aria-hidden="true">§ ${pad(n)} — ${esc(name)}</p>`;
+  `<p class="label" aria-hidden="true">Â§ ${pad(n)} â€” ${esc(name)}</p>`;
 
 function renderLink(link, className = '') {
   const cls = className ? ` class="${className}"` : '';
@@ -871,20 +484,50 @@ function renderHeader(c) {
     </header>`;
 }
 
+// Right of the name: round photo and three short lines. Nothing else.
+function renderHeroSide(c) {
+  const photo = c.hero.photo;
+  const facts = c.hero.facts || [];
+  const figure =
+    photo && photo.src
+      ? `
+          <figure class="hero__photo">
+            <img src="${esc(photo.src)}" alt="${esc(photo.alt || '')}" width="400" height="400" decoding="async" fetchpriority="high" />
+          </figure>`
+      : '';
+  const list = facts.length
+    ? `<ul class="hero__facts" aria-label="A few things about me">${facts
+        .map((f) => `<li>${esc(f)}</li>`)
+        .join('')}</ul>`
+    : '';
+  if (!figure && !list) return '';
+  return `
+          <div class="hero__side">${figure}${list}
+          </div>`;
+}
+
+// Screen 1 = #hero-scroll (name, photo, three lines). The scroll effect plays inside it.
+// Then #intro (intro text, buttons, hint) slides up.
 function renderHero(c) {
   const actions = c.hero.actions
     .map((a) => `<li>${renderLink(a, 'button')}</li>`)
     .join('');
-  // Keep the last word and the dot together so the dot never drops to its own line.
+  // Two lines: first name, then last name with the dot (the dot never drops to its own line).
   const words = c.person.name.split(' ');
   const last = words.pop();
   const first = words.join(' ');
   return `
-    <section id="hero" class="block hero" data-block="hero" aria-labelledby="hero-title">
-      <p class="eyebrow">${esc(c.hero.eyebrow)}</p>
-      <h1 id="hero-title">${esc(first)} <span class="nobreak">${esc(last)}<span class="dot" aria-hidden="true"></span></span></h1>
+    <div class="hero-scroll" id="hero-scroll">
+      <section id="hero" class="block hero" data-block="hero" aria-labelledby="hero-title">
+        <div class="hero__top">
+          <h1 id="hero-title"><span class="hero__w1">${esc(first)}</span> <span class="hero__w2 nobreak">${esc(last)}<span class="dot" aria-hidden="true"></span></span></h1>${renderHeroSide(c)}
+        </div>
+      </section>
+    </div>
+    <section id="intro" class="block intro" data-block="intro" aria-label="Introduction">
       <div class="hero__bottom">
         <div class="hero__body">
+          <p class="eyebrow">${esc(c.hero.eyebrow)}</p>
           <p class="hero__headline">${esc(c.hero.headline)}</p>
           <p class="lead">${esc(c.hero.lead)}</p>
           <ul class="actions">${actions}</ul>
@@ -907,11 +550,11 @@ function renderAbout(c) {
 }
 
 function renderProject(p, i) {
-  const noYear = isPlaceholder(p.year);
-  const year = noYear ? '—' : p.year;
+  // No year given: show nothing (no dash).
+  const year = !p.year || isPlaceholder(p.year) ? '' : p.year;
   const empty = p.placeholder ? ' project--empty' : '';
   const stack = p.tags.length
-    ? `<p class="project__stack">${esc(p.tags.join(' · '))}</p>`
+    ? `<p class="project__stack">${esc(p.tags.join(' Â· '))}</p>`
     : '';
   const links = p.links.length
     ? `<ul class="links">${p.links
@@ -939,7 +582,7 @@ function renderProject(p, i) {
             <p class="project__tagline">${esc(p.tagline)}</p>
           </div>
           <div class="project__meta">
-            <p class="project__year"${noYear ? ' aria-hidden="true"' : ''}>${esc(year)}</p>
+            ${year ? `<p class="project__year">${esc(year)}</p>` : ''}
             ${stack}
           </div>${study}
         </div>
@@ -1002,7 +645,7 @@ function renderFooter(c) {
   const year = new Date().getFullYear();
   return `
     <footer class="site-footer block" data-block="footer">
-      <p>© ${year} ${esc(c.person.name)} (${esc(c.person.handle)}). Built with plain JavaScript and Vite.</p>
+      <p>Â© ${year} ${esc(c.person.name)} (${esc(c.person.handle)}). Built with plain JavaScript and Vite.</p>
     </footer>`;
 }
 
@@ -1022,18 +665,8 @@ export function renderSurface(root, c) {
   return root.querySelector('#surface');
 }
 
-===== src\assets\hero.png =====
-[binary file, 13057 bytes]
+===== FILE: .\src\deep\blueprint.js =====
 
-===== src\assets\javascript.svg =====
-<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="32" height="32" viewBox="0 0 256 256"><path fill="#F7DF1E" d="M0 0h256v256H0V0Z"/><path d="m67.312 213.932l19.59-11.856c3.78 6.701 7.218 12.371 15.465 12.371c7.905 0 12.89-3.092 12.89-15.12v-81.798h24.057v82.138c0 24.917-14.606 36.259-35.916 36.259c-19.245 0-30.416-9.967-36.087-21.996m85.07-2.576l19.588-11.341c5.157 8.421 11.859 14.607 23.715 14.607c9.969 0 16.325-4.984 16.325-11.858c0-8.248-6.53-11.17-17.528-15.98l-6.013-2.58c-17.357-7.387-28.87-16.667-28.87-36.257c0-18.044 13.747-31.792 35.228-31.792c15.294 0 26.292 5.328 34.196 19.247l-18.732 12.03c-4.125-7.389-8.591-10.31-15.465-10.31c-7.046 0-11.514 4.468-11.514 10.31c0 7.217 4.468 10.14 14.778 14.608l6.014 2.577c20.45 8.765 31.963 17.7 31.963 37.804c0 21.654-17.012 33.51-39.867 33.51c-22.339 0-36.774-10.654-43.819-24.574"/></svg>
-
-
-===== src\assets\vite.svg =====
-<svg xmlns="http://www.w3.org/2000/svg" width="77" height="47" fill="none" aria-labelledby="vite-logo-title" viewBox="0 0 77 47"><title id="vite-logo-title">Vite</title><style>.parenthesis{fill:#000}@media (prefers-color-scheme:dark){.parenthesis{fill:#fff}}</style><path fill="#9135ff" d="M40.151 45.71c-.663.844-2.02.374-2.02-.699V34.708a2.26 2.26 0 0 0-2.262-2.262H24.493c-.92 0-1.457-1.04-.92-1.788l7.479-10.471c1.07-1.498 0-3.578-1.842-3.578H15.443c-.92 0-1.456-1.04-.92-1.788l9.696-13.576c.213-.297.556-.474.92-.474h28.894c.92 0 1.456 1.04.92 1.788l-7.48 10.472c-1.07 1.497 0 3.578 1.842 3.578h11.376c.944 0 1.474 1.087.89 1.83L40.153 45.712z"/><mask id="a" width="48" height="47" x="14" y="0" maskUnits="userSpaceOnUse" style="mask-type:alpha"><path fill="#000" d="M40.047 45.71c-.663.843-2.02.374-2.02-.699V34.708a2.26 2.26 0 0 0-2.262-2.262H24.389c-.92 0-1.457-1.04-.92-1.788l7.479-10.472c1.07-1.497 0-3.578-1.842-3.578H15.34c-.92 0-1.456-1.04-.92-1.788l9.696-13.575c.213-.297.556-.474.92-.474H53.93c.92 0 1.456 1.04.92 1.788L47.37 13.03c-1.07 1.498 0 3.578 1.842 3.578h11.376c.944 0 1.474 1.088.89 1.831L40.049 45.712z"/></mask><g mask="url(#a)"><g filter="url(#b)"><ellipse cx="5.508" cy="14.704" fill="#eee6ff" rx="5.508" ry="14.704" transform="rotate(269.814 20.96 11.29)scale(-1 1)"/></g><g filter="url(#c)"><ellipse cx="10.399" cy="29.851" fill="#eee6ff" rx="10.399" ry="29.851" transform="rotate(89.814 -16.902 -8.275)scale(1 -1)"/></g><g filter="url(#d)"><ellipse cx="5.508" cy="30.487" fill="#8900ff" rx="5.508" ry="30.487" transform="rotate(89.814 -19.197 -7.127)scale(1 -1)"/></g><g filter="url(#e)"><ellipse cx="5.508" cy="30.599" fill="#8900ff" rx="5.508" ry="30.599" transform="rotate(89.814 -25.928 4.177)scale(1 -1)"/></g><g filter="url(#f)"><ellipse cx="5.508" cy="30.599" fill="#8900ff" rx="5.508" ry="30.599" transform="rotate(89.814 -25.738 5.52)scale(1 -1)"/></g><g filter="url(#g)"><ellipse cx="14.072" cy="22.078" fill="#eee6ff" rx="14.072" ry="22.078" transform="rotate(93.35 31.245 55.578)scale(-1 1)"/></g><g filter="url(#h)"><ellipse cx="3.47" cy="21.501" fill="#8900ff" rx="3.47" ry="21.501" transform="rotate(89.009 35.419 55.202)scale(-1 1)"/></g><g filter="url(#i)"><ellipse cx="3.47" cy="21.501" fill="#8900ff" rx="3.47" ry="21.501" transform="rotate(89.009 35.419 55.202)scale(-1 1)"/></g><g filter="url(#j)"><ellipse cx="14.592" cy="9.743" fill="#8900ff" rx="4.407" ry="29.108" transform="rotate(39.51 14.592 9.743)"/></g><g filter="url(#k)"><ellipse cx="61.728" cy="-5.321" fill="#8900ff" rx="4.407" ry="29.108" transform="rotate(37.892 61.728 -5.32)"/></g><g filter="url(#l)"><ellipse cx="55.618" cy="7.104" fill="#00c2ff" rx="5.971" ry="9.665" transform="rotate(37.892 55.618 7.104)"/></g><g filter="url(#m)"><ellipse cx="12.326" cy="39.103" fill="#8900ff" rx="4.407" ry="29.108" transform="rotate(37.892 12.326 39.103)"/></g><g filter="url(#n)"><ellipse cx="12.326" cy="39.103" fill="#8900ff" rx="4.407" ry="29.108" transform="rotate(37.892 12.326 39.103)"/></g><g filter="url(#o)"><ellipse cx="49.857" cy="30.678" fill="#8900ff" rx="4.407" ry="29.108" transform="rotate(37.892 49.857 30.678)"/></g><g filter="url(#p)"><ellipse cx="52.623" cy="33.171" fill="#00c2ff" rx="5.971" ry="15.297" transform="rotate(37.892 52.623 33.17)"/></g></g><path d="M6.919 0c-9.198 13.166-9.252 33.575 0 46.789h6.215c-9.25-13.214-9.196-33.623 0-46.789zm62.424 0h-6.215c9.198 13.166 9.252 33.575 0 46.789h6.215c9.25-13.214 9.196-33.623 0-46.789" class="parenthesis"/><defs><filter id="b" width="60.045" height="41.654" x="-5.564" y="16.92" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur result="effect1_foregroundBlur_2002_17286" stdDeviation="7.659"/></filter><filter id="c" width="90.34" height="51.437" x="-40.407" y="-6.762" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur result="effect1_foregroundBlur_2002_17286" stdDeviation="7.659"/></filter><filter id="d" width="79.355" height="29.4" x="-35.435" y="2.801" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur result="effect1_foregroundBlur_2002_17286" stdDeviation="4.596"/></filter><filter id="e" width="79.579" height="29.4" x="-30.84" y="20.8" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur result="effect1_foregroundBlur_2002_17286" stdDeviation="4.596"/></filter><filter id="f" width="79.579" height="29.4" x="-29.307" y="21.949" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur result="effect1_foregroundBlur_2002_17286" stdDeviation="4.596"/></filter><filter id="g" width="74.749" height="58.852" x="29.961" y="-17.13" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur result="effect1_foregroundBlur_2002_17286" stdDeviation="7.659"/></filter><filter id="h" width="61.377" height="25.362" x="37.754" y="3.055" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur result="effect1_foregroundBlur_2002_17286" stdDeviation="4.596"/></filter><filter id="i" width="61.377" height="25.362" x="37.754" y="3.055" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur result="effect1_foregroundBlur_2002_17286" stdDeviation="4.596"/></filter><filter id="j" width="56.045" height="63.649" x="-13.43" y="-22.082" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur result="effect1_foregroundBlur_2002_17286" stdDeviation="4.596"/></filter><filter id="k" width="54.814" height="64.646" x="34.321" y="-37.644" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur result="effect1_foregroundBlur_2002_17286" stdDeviation="4.596"/></filter><filter id="l" width="33.541" height="35.313" x="38.847" y="-10.552" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur result="effect1_foregroundBlur_2002_17286" stdDeviation="4.596"/></filter><filter id="m" width="54.814" height="64.646" x="-15.081" y="6.78" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur result="effect1_foregroundBlur_2002_17286" stdDeviation="4.596"/></filter><filter id="n" width="54.814" height="64.646" x="-15.081" y="6.78" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur result="effect1_foregroundBlur_2002_17286" stdDeviation="4.596"/></filter><filter id="o" width="54.814" height="64.646" x="22.45" y="-1.645" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur result="effect1_foregroundBlur_2002_17286" stdDeviation="4.596"/></filter><filter id="p" width="39.409" height="43.623" x="32.919" y="11.36" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feFlood flood-opacity="0" result="BackgroundImageFix"/><feBlend in="SourceGraphic" in2="BackgroundImageFix" result="shape"/><feGaussianBlur result="effect1_foregroundBlur_2002_17286" stdDeviation="4.596"/></filter></defs></svg>
-
-
-===== src\deep\blueprint.js =====
 // Layer 1: BLUEPRINT.
 // White 1px outlines, corner ticks, size labels, padding and margin lines.
 // The 8px grid is plain CSS on the slab (see deep.css).
@@ -1215,7 +848,8 @@ function draw(slab, block) {
 export const blueprint = { build: draw, onResize: draw };
 export default blueprint;
 
-===== src\deep\hud.js =====
+===== FILE: .\src\deep\hud.js =====
+
 // HUD label, depth meter and ?debug panel. Decoration only (inside #deep, aria-hidden).
 // Step 7: while a layer is peeled over the whole screen the label says "full page".
 import { onDepth, getPeel } from './lens.js';
@@ -1338,7 +972,8 @@ export function startHud() {
   };
 }
 
-===== src\deep\human.js =====
+===== FILE: .\src\deep\human.js =====
+
 // The secret 5th layer: HUMAN (step 6, changed in step 7).
 // Hold at full depth (4.0) for 1.4 seconds: a ring charges, the lens swells over the whole
 // screen, and a calm dark page says who is underneath. Esc or the button goes back.
@@ -1791,7 +1426,8 @@ export function isHumanOpen() {
   return opened;
 }
 
-===== src\deep\intro.js =====
+===== FILE: .\src\deep\intro.js =====
+
 // The opening move (step 6). Runs once per session, after the fonts load:
 // the lens glides to the hero, drills to depth 3.2, holds, and rises back.
 // Any user input cancels it at once. Add ?intro to the URL to replay it.
@@ -1983,7 +1619,8 @@ export function startIntro(options = {}) {
   });
 }
 
-===== src\deep\layers-ui.js =====
+===== FILE: .\src\deep\layers-ui.js =====
+
 // The "Layers" button, its panel, keys 0 to 5, the live region (step 7).
 // Not a dialog: no focus trap, Esc closes. #deep stays aria-hidden and inert.
 // Keys: 1 to 4 = peel that layer over the whole page, 5 = Human, 0 or Esc = back to the Surface.
@@ -2303,7 +1940,8 @@ export function startLayersUi() {
   return stopLayersUi;
 }
 
-===== src\deep\lens.js =====
+===== FILE: .\src\deep\lens.js =====
+
 // The lens. Follows the pointer, drills down on hold, writes CSS variables on #deep.
 // Step 7: touch long-press 250ms with the lens 72px above the finger, "peel" (one layer on the
 // whole screen), instant moves with reduced motion, pause when the tab is hidden.
@@ -2778,7 +2416,8 @@ export function getPeel() {
   return peelN;
 }
 
-===== src\deep\memory.js =====
+===== FILE: .\src\deep\memory.js =====
+
 // Layer 3: MEMORY.
 // A hex dump of the REAL bytes of the block text (UTF-8), then the bytes of its outerHTML (dimmer).
 // If the block has a same-origin <img>, its first 192 real bytes are shown too, signature in bright amber.
@@ -3025,7 +2664,8 @@ function build(slab, block, rect) {
 export const memory = { build, onResize: build };
 export default memory;
 
-===== src\deep\perf.js =====
+===== FILE: .\src\deep\perf.js =====
+
 // Speed helpers (step 7).
 // 1) Pauses every CSS animation while the tab is hidden (html.tab-hidden).
 // 2) Portal fallback: each layer becomes a small circle div at the lens position and its
@@ -3144,7 +2784,8 @@ export function startPerf() {
   return stopPerf;
 }
 
-===== src\deep\silicon.js =====
+===== FILE: .\src\deep\silicon.js =====
+
 // Layer 4: SILICON.
 // One <canvas> per slab. Normally it is only a small window around the lens (cheap).
 // When layer 4 is peeled over the whole screen, the window covers the part of the block that is
@@ -3413,7 +3054,8 @@ function build(slab, block, rect) {
 export const silicon = { build, onResize: build };
 export default silicon;
 
-===== src\deep\slabs.js =====
+===== FILE: .\src\deep\slabs.js =====
+
 // Slabs. One slab per [data-block] element, inside every deep layer.
 // A slab sits at the same screen position and size as its block.
 // Content is built lazily, the first time the lens gets close to the block
@@ -3699,7 +3341,8 @@ export function refreshSlabs() {
   markDirty();
 }
 
-===== src\deep\sound.js =====
+===== FILE: .\src\deep\sound.js =====
+
 // A tiny hum made with WebAudio oscillators. No audio files. OFF by default.
 // The hum rises with lens depth. human.js sends the event below when layer 5 is open.
 // Exports: startSound, stopSound
@@ -3912,7 +3555,8 @@ export function startSound(options = {}) {
   return stopSound;
 }
 
-===== src\deep\source.js =====
+===== FILE: .\src\deep\source.js =====
+
 // Layer 2: SOURCE.
 // The real HTML of the block (pretty-printed, colored), then a "computed" CSS rule
 // made from getComputedStyle. The slab fades out at the bottom.
@@ -4086,7 +3730,8 @@ function build(slab, block, rect) {
 export const source = { build, onResize: build };
 export default source;
 
-===== src\styles\deep.css =====
+===== FILE: .\src\styles\deep.css =====
+
 /* The deep overlay. Decoration only.
    Layers: Blueprint, Source, Memory, Silicon (steps 4 and 5).
    Step 6: charge ring, HUMAN (#human), sound button, plain contact list.
@@ -5286,7 +4931,8 @@ html.tab-hidden *::after {
   }
 }
 
-===== src\styles\polish.css =====
+===== FILE: .\src\styles\polish.css =====
+
 /* Step 8 polish. Small, safe fixes. Loaded last so it can win. */
 
 /* Layout shift: keep the scrollbar space when the page stops scrolling (Human layer). */
@@ -5300,10 +4946,42 @@ img {
   height: auto;
 }
 
-/* Contrast: about 6.3:1 on the paper color. */
+/* =====================================================================
+   BACKGROUND CHANGE while scrolling.
+   --dark goes 0 (cream) to 1 (dark) with a smooth fade. cinematic.js adds html.tone-dark
+   while a dark section (intro, about, stack, now) is on screen.
+   All Surface colors come from these variables, so text, lines and buttons flip too.
+   ===================================================================== */
+@property --dark {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+:root {
+  --dark: 0;
+  --paper: color-mix(in srgb, #141414 calc(var(--dark) * 100%), #f3efe6);
+  --ink: color-mix(in srgb, #f3efe6 calc(var(--dark) * 100%), #121212);
+  --ink-2: color-mix(in srgb, #b4aea0 calc(var(--dark) * 100%), #5c584f);
+  --line: color-mix(in srgb, rgba(243, 239, 230, 0.2) calc(var(--dark) * 100%), rgba(18, 18, 18, 0.2));
+  --grid-line: color-mix(in srgb, rgba(243, 239, 230, 0.05) calc(var(--dark) * 100%), rgba(18, 18, 18, 0.04));
+  transition: --dark 700ms cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+:root.tone-dark {
+  --dark: 1;
+  color-scheme: dark;
+}
+
+/* Contrast: quiet small text uses the same helper color (about 6:1 on both backgrounds). */
 #surface .hero__hint,
 #surface .contact__plain-label {
-  color: #5a564d;
+  color: var(--ink-2);
+}
+
+/* Hint showed twice: intro.js writes the text, and CSS also wrote it. Keep only the text. */
+.hero__hint.is-visible::before {
+  content: none;
 }
 
 /* Screenshot mode (?og): hide the buttons so the picture is clean. */
@@ -5312,14 +4990,329 @@ html.og-shot .sound-toggle {
   display: none;
 }
 
-@media (prefers-contrast: more) {
-  #surface .hero__hint,
-  #surface .contact__plain-label {
-    color: #121212;
+/* =====================================================================
+   FIRST SCREEN: only the name, the round photo and three lines.
+   While you are at the very top (html.hero-clean, set by cinematic.js) the header,
+   the Layers button, the sound button and the side meter fade out.
+   They stay reachable with the keyboard (Tab brings them back).
+   ===================================================================== */
+.site-header {
+  transition: opacity 400ms var(--ease);
+}
+
+.layers {
+  transition: opacity 400ms var(--ease);
+}
+
+.sound-toggle {
+  transition: opacity 400ms var(--ease), background-color 160ms ease, color 160ms ease;
+}
+
+.deep-meter {
+  transition: opacity 400ms var(--ease);
+}
+
+html.hero-clean .site-header:not(:focus-within),
+html.hero-clean .layers:not(:focus-within),
+html.hero-clean .sound-toggle:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+html.hero-clean #deep:not(.is-open) .deep-meter {
+  opacity: 0;
+}
+
+/* =====================================================================
+   HERO layout (phone first)
+   ===================================================================== */
+.hero {
+  min-height: calc(100vh - 3.5rem);
+  min-height: calc(100svh - 3.5rem);
+  justify-content: center;
+  gap: 0;
+  padding-block: var(--space-l);
+}
+
+.hero__top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-l);
+}
+
+/* The name: two lines, big. */
+.hero h1 {
+  font-size: clamp(3.25rem, 17vw, 7rem);
+  line-height: 0.92;
+  letter-spacing: -0.03em;
+}
+
+.hero h1 .hero__w1,
+.hero h1 .hero__w2 {
+  display: block;
+}
+
+.hero__side {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  column-gap: var(--space-m);
+  align-items: center;
+}
+
+/* The round photo with a thin ring and one orange dot on the ring. */
+.hero__photo {
+  --ring: 10px;
+  position: relative;
+  margin: var(--ring);
+}
+
+.hero__photo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  object-position: 50% 30%;
+  /* cuts the tilted dark edge of the original photo (browsers that do not know it just skip it) */
+  object-view-box: inset(7%);
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.hero__photo::before {
+  content: '';
+  position: absolute;
+  inset: calc(var(--ring) * -1);
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.hero__photo::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  /* a point on the ring, at the top right (45 degrees) */
+  left: calc(50% + (50% + var(--ring)) * 0.7071 - 6px);
+  top: calc(50% - (50% + var(--ring)) * 0.7071 - 6px);
+  pointer-events: none;
+}
+
+/* The three lines: clean body font, numbered. A thin orange line draws under a line on hover. */
+.hero__facts {
+  counter-reset: fact;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-body);
+  font-weight: 500;
+  font-size: clamp(1.05rem, 0.98rem + 0.4vw, 1.3rem);
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.hero__facts li {
+  counter-increment: fact;
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1fr);
+  align-items: baseline;
+  padding-block: 0.9rem;
+  border-top: 1px solid var(--line);
+  text-wrap: balance;
+  transition: transform var(--dur-fast) var(--ease);
+}
+
+.hero__facts li:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.hero__facts li::before {
+  content: counter(fact, decimal-leading-zero);
+  content: counter(fact, decimal-leading-zero) / '';
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-size: var(--step--1);
+  letter-spacing: 0.08em;
+  color: var(--ink-2);
+}
+
+.hero__facts li::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 0;
+  height: 2px;
+  background: var(--accent);
+  transition: width 400ms var(--ease);
+}
+
+.hero__facts li:hover {
+  transform: translateX(6px);
+}
+
+.hero__facts li:hover::after {
+  width: 100%;
+}
+
+/* Desktop: big name on the left, photo + numbered lines on the right. */
+@media (min-width: 56rem) {
+  .hero__top {
+    grid-template-columns: minmax(0, 1fr) clamp(12.5rem, 26vw, 22rem);
+    column-gap: var(--space-l);
+  }
+
+  .hero h1 {
+    font-size: clamp(3.5rem, 1.2rem + 11.5vw, 11.5rem);
+  }
+
+  .hero__side {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: var(--space-m);
+    align-items: start;
+  }
+
+  .hero__photo {
+    --ring: 14px;
+    max-width: 16rem; /* keeps the whole first screen inside small laptop screens */
   }
 }
 
-===== src\styles\surface.css =====
+/* Opening animation: the name, photo and lines fade up one after another. */
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+.hero__w1,
+.hero__w2,
+.hero__photo,
+.hero__facts li {
+  animation: hero-in 900ms var(--ease) backwards;
+}
+
+.hero__w1 {
+  animation-delay: 100ms;
+}
+
+.hero__w2 {
+  animation-delay: 220ms;
+}
+
+.hero__photo {
+  animation-delay: 380ms;
+}
+
+.hero__facts li:nth-child(1) {
+  animation-delay: 520ms;
+}
+
+.hero__facts li:nth-child(2) {
+  animation-delay: 620ms;
+}
+
+.hero__facts li:nth-child(3) {
+  animation-delay: 720ms;
+}
+
+/* Intro text block (comes after the first screen) */
+.intro {
+  padding-block: var(--space-xl) var(--space-2xl);
+}
+
+.hero__body .eyebrow {
+  margin-bottom: var(--space-s);
+}
+
+/* =====================================================================
+   SCROLL EFFECT (only when html.cine-on is set by cinematic.js).
+   --p = scroll progress 0 to 1, --e = the same, eased. Set on #hero-scroll.
+   The first screen stays pinned. The two name lines slide apart and up, the photo and
+   the lines float up at a different speed, and everything fades. Then the next section
+   slides up. Nothing moves in the first 20% of the scroll.
+   ===================================================================== */
+html.cine-on .hero-scroll {
+  --p: 0;
+  --e: 0;
+  position: relative;
+  height: 210vh;
+  height: 210svh; /* how long the first screen stays pinned */
+  overflow-x: clip; /* moving text never makes a sideways scrollbar */
+}
+
+html.cine-on .hero {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 100vh;
+  height: 100svh;
+  min-height: 0;
+  padding-top: 3.5rem; /* the header is hidden here, this keeps the content centered */
+  padding-bottom: var(--space-m);
+}
+
+html.cine-on .hero__w1 {
+  transform: translate3d(calc(var(--e) * -9%), calc(var(--e) * -70px), 0);
+  opacity: clamp(0, calc(1.4 - var(--e) * 2), 1);
+  will-change: transform, opacity;
+}
+
+html.cine-on .hero__w2 {
+  transform: translate3d(calc(var(--e) * 9%), calc(var(--e) * -30px), 0);
+  opacity: clamp(0, calc(1.4 - var(--e) * 2), 1);
+  will-change: transform, opacity;
+}
+
+html.cine-on .hero__photo {
+  transform: translate3d(0, calc(var(--e) * -130px), 0) scale(calc(1 - var(--e) * 0.25));
+  opacity: clamp(0, calc(1.4 - var(--e) * 2), 1);
+  will-change: transform, opacity;
+}
+
+html.cine-on .hero__facts {
+  transform: translate3d(0, calc(var(--e) * -60px), 0);
+  opacity: clamp(0, calc(1.4 - var(--e) * 2), 1);
+  will-change: transform, opacity;
+}
+
+/* The intro slides up into the last part of the effect, so the screen is never empty. */
+html.cine-on .intro {
+  z-index: 2;
+  margin-top: -60vh;
+  margin-top: -60svh;
+}
+
+/* Reduced motion: the background still changes, but at once (no fade). */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .hero__photo::before {
+    border-width: 2px;
+  }
+
+  .hero__facts li {
+    border-color: var(--ink);
+  }
+
+  #surface .hero__hint,
+  #surface .contact__plain-label {
+    color: var(--ink);
+  }
+}
+
+===== FILE: .\src\styles\surface.css =====
+
 /* ---------- Base ---------- */
 *,
 *::before,
@@ -5784,8 +5777,8 @@ a:hover {
 }
 
 .project__study[open] summary::before {
-  content: '−';
-  content: '−' / '';
+  content: 'âˆ’';
+  content: 'âˆ’' / '';
 }
 
 .project__body {
@@ -5960,7 +5953,8 @@ a:hover {
   }
 }
 
-===== src\styles\tokens.css =====
+===== FILE: .\src\styles\tokens.css =====
+
 :root {
   /* Layer colors (names fixed by the brief) */
   --paper: #f3efe6;
@@ -6016,3 +6010,162 @@ a:hover {
 
   color-scheme: light;
 }
+
+===== FILE: .\public\404.html =====
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#F3EFE6" />
+    <title>404 &middot; UNDERNEATH</title>
+    <link rel="icon" type="image/svg+xml" href="/underneath/favicon.svg" />
+    <style>
+      :root { --paper: #F3EFE6; --ink: #121212; --accent: #FF4D00; --muted: #5A564D; }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        background-color: var(--paper);
+        background-image: repeating-linear-gradient(
+          90deg, rgba(18, 18, 18, 0.04) 0, rgba(18, 18, 18, 0.04) 1px, transparent 1px, transparent 96px);
+        color: var(--ink);
+        font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+      }
+      main { width: 100%; max-width: 760px; border-top: 1px solid var(--ink); padding-top: 24px; }
+      .label {
+        font-family: ui-monospace, "JetBrains Mono", Consolas, monospace;
+        font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 0 0 24px;
+      }
+      h1 {
+        font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
+        font-weight: 400; font-size: clamp(48px, 11vw, 120px); line-height: 0.95; margin: 0 0 24px;
+      }
+      .dot { display: inline-block; width: 0.14em; height: 0.14em; background: var(--accent); border-radius: 50%; margin-left: 0.06em; }
+      p { font-size: 18px; line-height: 1.55; max-width: 34em; margin: 0 0 28px; }
+      .links { display: flex; flex-wrap: wrap; gap: 12px 28px; }
+      a { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; padding: 8px 0; min-height: 44px; }
+      a:hover { text-decoration-color: var(--accent); text-decoration-thickness: 2px; }
+      a:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+      @media (prefers-contrast: more) { body { background-image: none; } .label { color: var(--ink); } }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="label">&sect; 404 &mdash; Not found</p>
+      <h1>This layer does not exist<span class="dot"></span></h1>
+      <p>There is nothing at this address. Go back to the surface and look again.</p>
+      <div class="links">
+        <a href="/underneath/">Back to the surface</a>
+        <a href="https://nizampuram-srix.github.io/">Choose another site</a>
+      </div>
+    </main>
+  </body>
+</html>
+
+===== FILE: .\index.html =====
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Nizampuram Srivardhan (srix) &middot; UNDERNEATH</title>
+    <meta
+      name="description"
+      content="Portfolio of Nizampuram Srivardhan (srix), a first-year B.Tech CSE student who builds apps and tools. Hold anywhere to look under the page."
+    />
+    <meta name="author" content="Nizampuram Srivardhan" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#F3EFE6" />
+    <link rel="canonical" href="https://nizampuram-srix.github.io/underneath/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="UNDERNEATH" />
+    <meta property="og:title" content="Nizampuram Srivardhan (srix) &middot; UNDERNEATH" />
+    <meta
+      property="og:description"
+      content="A portfolio with a lens. Hold anywhere to look under the page: Blueprint, Source, Memory, Silicon."
+    />
+    <meta property="og:url" content="https://nizampuram-srix.github.io/underneath/" />
+    <meta property="og:image" content="https://nizampuram-srix.github.io/underneath/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="The UNDERNEATH hero with a glass lens open on the page." />
+    <meta property="og:locale" content="en" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Nizampuram Srivardhan (srix) &middot; UNDERNEATH" />
+    <meta
+      name="twitter:description"
+      content="A portfolio with a lens. Hold anywhere to look under the page."
+    />
+    <meta name="twitter:image" content="https://nizampuram-srix.github.io/underneath/og.png" />
+    <meta name="twitter:image:alt" content="The UNDERNEATH hero with a glass lens open on the page." />
+  </head>
+  <body>
+    <div id="app"></div>
+    <noscript>
+      <div style="padding: 1rem; font-family: sans-serif; max-width: 40rem">
+        <h1>Nizampuram Srivardhan (srix)</h1>
+        <p>
+          First-year B.Tech CSE student. I build apps and tools, and I am learning C and
+          cybersecurity.
+        </p>
+        <ul>
+          <li>Anchor: a Flutter + Firebase app with Circle and Patient roles.</li>
+          <li>USBCam Clone: turns an Android phone into a USB webcam for Windows.</li>
+          <li>UNDERNEATH: this portfolio.</li>
+        </ul>
+        <p>
+          This page needs JavaScript to show the full site. My code is on
+          <a href="https://github.com/nizampuram-srix">github.com/nizampuram-srix</a>.
+        </p>
+      </div>
+    </noscript>
+
+    <!-- Deep overlay: decoration only. All 4 layers are real now (steps 4 and 5). Slabs are made by JS. -->
+    <div id="deep" aria-hidden="true">
+      <div class="deep-layer" data-layer="1"></div>
+      <div class="deep-layer" data-layer="2"></div>
+      <div class="deep-layer" data-layer="3"></div>
+      <div class="deep-layer" data-layer="4"></div>
+
+      <div class="deep-ring" data-ring="1"></div>
+      <div class="deep-ring" data-ring="2"></div>
+      <div class="deep-ring" data-ring="3"></div>
+      <div class="deep-ring" data-ring="4"></div>
+
+      <div class="deep-cursor"></div>
+
+      <div class="deep-hud"><span class="deep-hud__text">L0 &middot; SURFACE &middot; &mdash;</span></div>
+
+      <div class="deep-meter">
+        <ul class="deep-meter__ticks">
+          <li class="deep-meter__tick is-active"><span class="deep-meter__label">SURFACE</span><span class="deep-meter__mark"></span></li>
+          <li class="deep-meter__tick"><span class="deep-meter__label">BLUEPRINT</span><span class="deep-meter__mark"></span></li>
+          <li class="deep-meter__tick"><span class="deep-meter__label">SOURCE</span><span class="deep-meter__mark"></span></li>
+          <li class="deep-meter__tick"><span class="deep-meter__label">MEMORY</span><span class="deep-meter__mark"></span></li>
+          <li class="deep-meter__tick"><span class="deep-meter__label">SILICON</span><span class="deep-meter__mark"></span></li>
+        </ul>
+        <p class="deep-meter__num">0.0</p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
+
+===== FILE: .\vite.config.js =====
+
+import { defineConfig } from 'vite';
+
+// base './' makes the built site work on GitHub Pages in a sub-folder.
+export default defineConfig({
+  base: './',
+});

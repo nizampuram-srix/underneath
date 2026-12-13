@@ -4,4 +4,4 @@ dist
 .DS_Store
 *.local
 .vscode/*
-!.vscode/extensions.json
+!.vscode/extensions.jsondump.txt
